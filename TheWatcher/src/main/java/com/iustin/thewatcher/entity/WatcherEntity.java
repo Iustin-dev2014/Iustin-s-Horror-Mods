@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.entity;
 
 import com.iustin.thewatcher.ai.WatcherAiController;
+import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
@@ -93,7 +94,7 @@ public final class WatcherEntity extends Monster {
     public boolean administratorOverride(ServerPlayer actor, WatcherState state, long gameTime) {
         if (actor == null
                 || actor.level().isClientSide
-                || !actor.hasPermissions(4)
+                || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(4))
                 || actor.serverLevel().getServer() != getServer()) {
             throw new SecurityException("Watcher AI overrides require an OP4 actor on the same server.");
         }
