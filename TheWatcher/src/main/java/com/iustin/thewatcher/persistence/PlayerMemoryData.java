@@ -195,6 +195,11 @@ public final class PlayerMemoryData extends SavedData {
         }
         if (totalObservationCount >= MAX_SUPPORTED_TOTAL_OBSERVATIONS) {
             evictOldestObservation();
+            observations = observationsByPlayer.get(playerId);
+            if (observations == null) {
+                observations = new ArrayDeque<>();
+                observationsByPlayer.put(playerId, observations);
+            }
         }
         observations.addLast(observation);
         totalObservationCount++;
