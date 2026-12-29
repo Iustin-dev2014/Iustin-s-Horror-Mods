@@ -80,6 +80,13 @@ public final class RecoveryService {
                 throw new IllegalStateException("Refusing to load a chunk implicitly for world manipulation.");
             }
             BlockState original = level.getBlockState(position);
+            if (original.hasBlockEntity()
+                    || request.appliedState().hasBlockEntity()
+                    || level.getBlockEntity(position) != null) {
+                throw new IllegalArgumentException(
+                        "Block-entity mutations are not supported by the state-only recovery journal."
+                );
+            }
             if (!original.equals(request.appliedState())) {
                 prepared.add(new PreparedBlockMutation(UUID.randomUUID(), position, original, request.appliedState()));
             }
