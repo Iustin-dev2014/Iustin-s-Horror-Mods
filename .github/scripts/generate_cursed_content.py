@@ -29,7 +29,7 @@ if needle not in source:
                               () -> new CursedItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));'''
 # The generator's source currently emits the declaration on one line.
 if "ITEMS.register(\"field_manual\"" not in source:
-    marker = '              public static final RegistryObject<Item> CURSED ='
+    marker = 'public static final RegistryObject<Item> CURSED'
     start = source.find(marker)
     if start < 0:
         raise RuntimeError("Could not locate CURSED item registration in MonsterMod.java")
