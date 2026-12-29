@@ -33,8 +33,7 @@ public final class PlayerMemoryService {
                 detail
         );
         PlayerMemoryData data = PlayerMemoryData.get(server);
-        data.pruneExpired(gameTime, retentionTicks());
-        data.record(playerId, observation, WatcherConfig.SERVER.maximumObservationsPerPlayer.get());
+                data.record(playerId, observation, WatcherConfig.SERVER.maximumObservationsPerPlayer.get());
     }
 
     public static int pruneExpired(MinecraftServer server, long gameTime) {
