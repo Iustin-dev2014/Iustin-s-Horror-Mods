@@ -1,0 +1,264 @@
+IUSTIN PROPRIETARY NO-USE LICENSE (IPNUL)
+Version 1.0
+Copyright (c) 2026 Iustin. All rights reserved.
+
+IMPORTANT NOTICE
+===============
+
+This repository contains original creative and technical materials published by Iustin.
+Unless a separate written license expressly says otherwise, those materials are proprietary
+and are NOT released under an open-source license.
+
+NO PERMISSION IS GRANTED to reproduce, copy, adapt, modify, translate, redistribute,
+republish, mirror, re-upload, sell, sublicense, commercially exploit, or create derivative
+works from the Covered Materials.
+
+Viewing the repository on GitHub is not a general license to use its contents elsewhere.
+The limited permissions that GitHub's Terms of Service grant to GitHub and its users
+for hosting, displaying, and forking public repositories remain governed by those terms.
+This document does not attempt to revoke or override those platform-specific permissions.
+
+1. DEFINITIONS
+==============
+
+1.1 "Licensor" means Iustin, the person identified as the creator and rights holder
+    for the original materials covered by this License.
+
+1.2 "Repository" means the Git repository named Iustin's Horror Mods, hosted at:
+    https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods
+
+1.3 "Covered Materials" means only those original materials in the Repository that
+    are authored by Iustin and for which Iustin owns or controls the relevant rights.
+    Covered Materials may include, where applicable:
+    (a) original source code and scripts;
+    (b) original text, documentation, descriptions, and written material;
+    (c) original artwork, textures, models, animations, sounds, and visual assets;
+    (d) original designs, presentation assets, and project-specific creative expression;
+    (e) original configuration, data, and other authored files.
+
+1.4 "Third-Party Materials" means material owned by someone other than the Licensor,
+    including libraries, dependencies, game assets, trademarks, APIs, external fonts,
+    hosted images, and contributions whose rights have not been assigned to the Licensor.
+
+1.5 "You" means any individual or legal entity accessing or attempting to use
+    the Covered Materials.
+
+1.6 "Written Permission" means explicit permission issued by the Licensor in a
+    durable written form, such as a signed agreement or a message from an account
+    the Licensor controls that clearly identifies the permitted materials, use,
+    scope, duration, and any applicable conditions.
+
+2. OWNERSHIP AND RESERVATION OF RIGHTS
+======================================
+
+2.1 All rights in the Covered Materials are reserved by the Licensor, subject to
+    applicable law and any rights that cannot legally be waived or restricted.
+
+2.2 No transfer of ownership is made by publishing, displaying, documenting,
+    committing, tagging, releasing, or otherwise making the Repository accessible.
+
+2.3 No trademark, patent, publicity, privacy, or other license is granted by
+    implication, estoppel, exhaustion, or otherwise, except where applicable law
+    provides a non-waivable right.
+
+2.4 Names, logos, project titles, and branding are not granted for use as a way
+    to suggest endorsement, affiliation, or official status.
+
+2.5 A copyright notice or this License does not establish ownership of Third-Party
+    Materials. Their respective owners retain their rights.
+
+3. NO GENERAL LICENSE
+=====================
+
+3.1 Except for the narrow platform permissions described in Section 4 and any
+    non-waivable rights under applicable law, You receive no permission to use
+    the Covered Materials.
+
+3.2 In particular, without prior Written Permission, You must not:
+    (a) copy or reproduce Covered Materials, in whole or in substantial part;
+    (b) publish, distribute, transmit, sell, rent, lease, or sublicense copies;
+    (c) modify, adapt, translate, port, or create derivative works;
+    (d) incorporate Covered Materials into another mod, plugin, modpack,
+        launcher, server package, application, product, or service;
+    (e) use Covered Materials in a commercial or revenue-generating activity;
+    (f) re-upload, mirror, archive for public redistribution, or re-host copies;
+    (g) remove, obscure, or alter copyright or attribution notices;
+    (h) claim authorship, ownership, or endorsement that You do not possess;
+    (i) use the Covered Materials to impersonate the Licensor or the project;
+    (j) distribute modified or unmodified builds as if they were Your own work.
+
+3.3 Commercial use includes, without limitation, selling copies, bundling the
+    Covered Materials with paid products, charging access fees, monetizing a
+    distribution, or using the Covered Materials as a paid service component.
+
+3.4 Linking to the canonical Repository page is not, by itself, a grant of rights
+    to copy or reuse the Covered Materials.
+
+4. GITHUB PLATFORM AND PUBLIC REPOSITORY NOTICE
+===============================================
+
+4.1 The Repository is hosted on GitHub. GitHub's Terms of Service govern the
+    permissions necessary for GitHub to host, display, and operate the Repository.
+
+4.2 GitHub's Terms of Service may grant GitHub users limited rights to view and
+    fork public repositories. Those platform-specific rights are not granted by
+    this License and are not expanded by it.
+
+4.3 This License does not purport to cancel, override, or modify GitHub's Terms
+    of Service. If a conflict concerns a permission that GitHub itself grants
+    under its Terms of Service, the applicable platform terms govern that
+    platform-specific permission.
+
+4.4 A GitHub fork or the technical ability to download repository data must not
+    be interpreted as a separate permission from the Licensor to commercially
+    exploit, republish outside the platform permissions, or create derivative
+    products from Covered Materials.
+
+4.5 The Licensor may change repository visibility or hosting arrangements at
+    any time, subject to platform rules and copies or forks that already exist.
+
+5. THIRD-PARTY MATERIALS AND CONTRIBUTIONS
+==========================================
+
+5.1 This License applies only to Covered Materials. It does not replace, cancel,
+    or supersede licenses that apply to Third-Party Materials.
+
+5.2 Third-Party Materials must be used under their own applicable terms. You are
+    responsible for identifying and complying with those terms.
+
+5.3 Minecraft, Minecraft Forge, Java, GitHub, external libraries, and other
+    third-party names and products remain the property of their respective owners.
+    No affiliation or endorsement is implied.
+
+5.4 Unless a separate written agreement says otherwise, a contributor retains
+    whatever rights the contributor owns in their own contribution. A contribution
+    does not automatically become the Licensor's property merely because it is
+    submitted through GitHub.
+
+5.5 The Licensor does not claim ownership over code, assets, or other materials
+    that are demonstrably owned by another party.
+
+5.6 If a file contains mixed original and third-party material, this License
+    applies only to the separable portions owned or controlled by the Licensor.
+
+6. REQUESTING PERMISSION
+========================
+
+6.1 You may request permission by contacting the Licensor through the contact
+    method published in the Repository or through the GitHub account that
+    maintains the Repository.
+
+6.2 A request should identify:
+    (a) the exact files or materials;
+    (b) the intended purpose;
+    (c) whether the use is commercial;
+    (d) where and how the materials will be distributed or displayed;
+    (e) the expected audience, duration, and territory;
+    (f) any modifications or sublicensing requested.
+
+6.3 Permission is valid only when the Licensor clearly accepts the request in
+    Written Permission. Silence, failure to respond, or public availability
+    does not constitute consent.
+
+6.4 Permission may be limited, conditional, revocable where legally permitted,
+    or subject to a separate fee or agreement.
+
+6.5 A permission for one file, release, version, or purpose does not automatically
+    authorize use of another file, release, version, or purpose.
+
+7. ATTRIBUTION AND MISREPRESENTATION
+====================================
+
+7.1 Attribution does not replace permission. Giving credit does not make an
+    otherwise unauthorized reproduction, modification, or distribution lawful.
+
+7.2 You must not state or imply that You created, own, maintain, or officially
+    represent the Covered Materials unless that statement is accurate and
+    separately authorized.
+
+7.3 You must not remove notices identifying the Licensor from copies that are
+    lawfully displayed under a separate permission.
+
+8. NO WARRANTY
+==============
+
+8.1 To the maximum extent permitted by applicable law, the Covered Materials
+    are provided "AS IS" and "AS AVAILABLE", without warranties of any kind,
+    whether express, implied, or statutory.
+
+8.2 The Licensor does not warrant that the materials are error-free, secure,
+    compatible with every environment, continuously available, or fit for a
+    particular purpose.
+
+8.3 Nothing in this Section excludes a warranty or liability that cannot
+    lawfully be excluded under applicable law.
+
+9. LIMITATION OF LIABILITY
+==========================
+
+9.1 To the maximum extent permitted by applicable law, the Licensor will not be
+    liable for indirect, incidental, special, consequential, exemplary, or
+    punitive damages arising from access to or use of the Covered Materials.
+
+9.2 Nothing in this License limits liability where such limitation is prohibited
+    by applicable law, including liability that cannot legally be excluded.
+
+10. TERMINATION
+===============
+
+10.1 Any permission expressly granted under a separate Written Permission may
+     terminate according to the terms of that permission.
+
+10.2 If You materially breach an express permission, the Licensor may terminate
+     that permission by written notice, subject to applicable law and the terms
+     of the relevant agreement.
+
+10.3 Termination does not remove rights or obligations that applicable law says
+     survive termination.
+
+11. ENFORCEMENT AND RESERVATION
+===============================
+
+11.1 The Licensor reserves the right to pursue remedies available under applicable
+     law for unauthorized uses of Covered Materials.
+
+11.2 Nothing in this License guarantees that a particular claim will succeed.
+     Ownership, infringement, exceptions, remedies, and procedure depend on
+     the facts and applicable law.
+
+11.3 The Licensor may update this License for future versions of the Repository.
+     Unless expressly stated otherwise, a new version does not retroactively
+     rewrite a separate Written Permission already granted.
+
+12. APPLICABLE LAW AND SEVERABILITY
+==================================
+
+12.1 This License is intended to operate subject to the mandatory laws applicable
+     to the relevant parties and conduct. It does not select a governing law or
+     forum where doing so would be invalid or unenforceable.
+
+12.2 If any provision is held unenforceable, it shall be limited to the minimum
+     extent necessary, and the remaining provisions shall continue to apply
+     to the extent permitted by law.
+
+12.3 No failure or delay in exercising a right is a waiver of that right.
+
+13. ENTIRE NOTICE
+=================
+
+13.1 This document is a proprietary rights notice and a set of usage restrictions
+     for the Covered Materials. It is not an open-source license and does not
+     grant general permission to use, modify, or distribute the Covered Materials.
+
+13.2 This text is a custom draft and has not been certified, approved, or
+     validated by a court, government agency, GitHub, or an international
+     intellectual-property organization.
+
+13.3 If You need permission, obtain Written Permission before using the
+     Covered Materials.
+
+END OF LICENSE
+==============
+
+Copyright (c) 2026 Iustin. All rights reserved.
+Repository: https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods
