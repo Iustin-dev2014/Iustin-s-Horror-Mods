@@ -1,6 +1,6 @@
 # Implementation Roadmap
 
-The approved feature set is delivered in independently testable vertical slices. Checkboxes track implementation status; a phase is not considered complete until its acceptance tests pass and its criteria are documented.
+The approved feature set is delivered in independently testable vertical slices. A phase is complete only when its implementation, automated acceptance tests, and documented operational constraints are verified.
 
 ## Phase 0 — Workspace foundation
 - [x] Independent ForgeGradle workspace and mod metadata.
@@ -19,19 +19,25 @@ The approved feature set is delivered in independently testable vertical slices.
 - [x] Persistent per-player Fear keyed by UUID.
 - [x] Fear values frozen while offline (no offline decay/update path).
 - [x] Persistence, lease, and Fear unit tests.
-- [x] Persistent player behavior memory (UUID-keyed observations, bounded retention, per-player/global limits).
-- [ ] Recovery journal for GameMode and world mutations.
+- [x] Persistent player behavior memory with UUID-keyed observations, retention pruning, per-player bounds, and a global storage cap.
+- [x] Durable GameMode and world-mutation recovery journal.
+- [x] Safe restoration: restore only when live state still equals the mod-applied state; preserve and mark external conflicts.
+- [x] Recovery markers distinguish interrupted operations from active operations, so ordinary reconnects/chunk reloads do not trigger premature restoration.
+- [x] Recovery on server start/stop, config disable, player login, and affected chunk load.
+- [x] OP4-only conflict resolution; block-entity mutations rejected until block-entity NBT snapshots are supported.
+- [x] Recovery journal unit tests and dedicated GameTest server coverage.
 
 ## Phase 2 — Encounter and AI
 - [x] Pure deterministic target selection: administrator, adaptive score, Fear fallback.
 - [x] Target candidates filtered by eligibility and Watcher dimension.
+- [x] Runtime player snapshot collection and server-authoritative target assignment.
 - [x] Explicit AI state transition graph with transition reasons and game-time validation.
-- [x] Explicit administrator state override transition path (permission enforcement remains pending).
-- [x] Runtime player snapshot collection and target assignment.
+- [x] AI state, timers, and next encounter evaluation persisted in Watcher entity NBT.
+- [x] OP4 authorization for administrator AI overrides and pinned-target controls.
 - [x] Perception sensors for player routes, frequent areas, hiding, sleeping, block breaking, and block interaction.
-- [x] Bounded/adaptive encounter scanning and scheduled memory-retention pruning.
-- [ ] AI state persistence and admin override permission integration.
-- [ ] Sensor-specific automated coverage and dedicated-server runtime validation.
+- [x] Bounded adaptive encounter evaluation intervals and scheduled memory-retention pruning.
+- [x] Sensor sampling, AI persistence, scheduler, target selection, state machine, and permission-policy unit coverage.
+- [x] Dedicated GameTest server execution in CI.
 
 ## Phase 3 — Horror gameplay
 - [ ] Fear progression and HUD synchronization.
@@ -40,9 +46,9 @@ The approved feature set is delivered in independently testable vertical slices.
 - [ ] Ritual definitions, interruption, banishment, and defeat.
 
 ## Phase 4 — World and GameMode ownership
-- [ ] World mutation journal and selective Undo.
-- [ ] Safe restoration and crash recovery.
-- [ ] GameMode ownership tracking and conflict handling.
+- [ ] Gameplay integration of world mutation rules and selective Undo.
+- [ ] Safe restoration UX and crash-recovery conflict resolution UI.
+- [ ] GameMode manipulation triggers and complete gameplay ownership integration.
 
 ## Phase 5 — Administration and API
 - [ ] Commands, OP4 Control Panel, admin item.
@@ -51,16 +57,15 @@ The approved feature set is delivered in independently testable vertical slices.
 - [ ] Public API and compatibility adapters.
 
 ## Phase 6 — Release hardening
-- [ ] Dedicated server and GameTest coverage.
-- [ ] Performance/regression tests.
+- [ ] Full dedicated-server and GameTest coverage for all gameplay systems.
+- [ ] Performance/regression tests and profiling.
 - [ ] Documentation, CI artifact, release candidate, PR review.
 
 ## Latest verified implementation snapshot
 - Branch: `feature/the-watcher`
-- Commit: `29e8b22a62432470f25f8e65110275a3413500ba`
-- GitHub Actions: both repository workflows passed for this exact commit:
-  - [The Watcher build](https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods/actions/runs/52603577084)
-  - [Repository workflow](https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods/actions/runs/52603577030)
-- CI success confirms the configured automated build/checks only. An in-game or dedicated-server runtime smoke test has not yet been performed.
+- Code commit: `be09fab0ce9892a0a0607bc581b6c9806e52c86a`
+- CI: [The Watcher build, unit tests, static analysis, artifact build, and dedicated GameTest server](https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods/actions/runs/52608788959) — **success**.
+- The dedicated GameTest server validates safe block restoration and preservation of externally modified blocks. Unit tests cover GameMode recovery decisions and OP4 permission policy.
+- This is automated dedicated GameTest validation, not a manual multiplayer/live-server smoke test.
 
-The workspace foundation does not claim that later gameplay phases are already implemented.
+Phases 1 and 2 are complete. Later phases remain explicitly unchecked and are not represented as implemented.
