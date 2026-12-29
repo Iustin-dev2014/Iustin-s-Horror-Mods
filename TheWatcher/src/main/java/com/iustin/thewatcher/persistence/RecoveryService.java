@@ -246,22 +246,25 @@ public final class RecoveryService {
             RecoveryJournalData.GameModeEntry entry
     ) {
         GameType current = player.gameMode.getGameModeForPlayer();
-        if (current == entry.applied()) {
-            if (player.setGameMode(entry.original())) {
-                journal.removeGameModeEntry(entry.playerId());
-            } else {
-                journal.markGameModeConflict(entry.playerId());
+        GameModeRecoveryPolicy.Decision decision = GameModeRecoveryPolicy.evaluate(current, entry);
+        switch (decision) {
+            case RESTORE_ORIGINAL -> {
+                if (player.setGameMode(entry.original())) {
+                    journal.removeGameModeEntry(entry.playerId());
+                } else {
+                    journal.markGameModeConflict(entry.playerId());
+                }
             }
-        } else if (current == entry.original()) {
-            journal.removeGameModeEntry(entry.playerId());
-        } else {
-            journal.markGameModeConflict(entry.playerId());
-            LOGGER.warn(
-                    "GameMode recovery conflict for player {}: expected {}, found {}. Preserving administrator change.",
-                    entry.playerId(),
-                    entry.applied(),
-                    current
-            );
+            case CLEAR_ALREADY_RESTORED -> journal.removeGameModeEntry(entry.playerId());
+            case PRESERVE_EXTERNAL_CHANGE -> {
+                journal.markGameModeConflict(entry.playerId());
+                LOGGER.warn(
+                        "GameMode recovery conflict for player {}: expected {}, found {}. Preserving administrator change.",
+                        entry.playerId(),
+                        entry.applied(),
+                        current
+                );
+            }
         }
     }
 
