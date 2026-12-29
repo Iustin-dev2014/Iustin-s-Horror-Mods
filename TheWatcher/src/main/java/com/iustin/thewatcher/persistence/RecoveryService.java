@@ -264,7 +264,7 @@ public final class RecoveryService {
                     entry.originalState()
             );
             BlockState applied = NbtUtils.readBlockState(
-                    level.registryAccess().registryOrThrow(Registries.BLOCK),
+                    blockLookup(level.registryAccess()),
                     entry.appliedState()
             );
             BlockState current = level.getBlockState(entry.position());
