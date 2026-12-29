@@ -447,8 +447,7 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;
-          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
           import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
           import net.minecraftforge.eventbus.api.IEventBus;
           import net.minecraftforge.fml.common.Mod;
@@ -897,8 +896,7 @@ jobs:
               }
 
               @SubscribeEvent              public static void attack(LivingAttackEvent e) {                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
-                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                      e.setCanceled(true);
+                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {                      e.setCanceled(true);
                   }
               }
 
@@ -1347,8 +1345,7 @@ jobs:
                       burst(level, fx, position().add(0, 2.2, 0), 8, 0.6);
                   }
               }
-              private static final String[][] TALK = {
-                  { // salut
+              private static final String[][] TALK = {                  { // salut
                       "Hmm. Ai venit. Te asteptam de trei minute si patru zile.",
                       "Salut, stapane. Am pastrat un loc langa composter. Pentru altcineva.",
                       "Buna! Azi zambesc doar cu gura.",
@@ -1503,6 +1500,7 @@ jobs:
                   entityData.set(VICTIM, p.getId());
                   entityData.set(SMILING, false);
                   entityData.set(BRUTAL, weaponized);
+                  refreshDimensions();
                   held = p;
                   freeze(p, true);
                   setPhase(weaponized ? Choreo.Phase.WEAPON_TRANSFORM : Choreo.Phase.TRANSFORM);
@@ -1788,6 +1786,7 @@ jobs:
                   entityData.set(VICTIM, -1);
                   entityData.set(MULTI, false);
                   entityData.set(BRUTAL, false);
+                  refreshDimensions();
                   ownerDesignatedTarget = false;
                   devouredHead = ItemStack.EMPTY;
                   bloodPool = Vec3.ZERO;
@@ -1797,8 +1796,7 @@ jobs:
               }
 
               @Override
-              public void remove(RemovalReason reason) {
-                  if (!level().isClientSide && isActive()) {
+              public void remove(RemovalReason reason) {                  if (!level().isClientSide && isActive()) {
                       release();
                       restoreBin();
                   }
@@ -2247,8 +2245,7 @@ jobs:
                   if (getVehicle() instanceof StalkerEntity) return; // prins de alt Monster Villager
                   if (provoked > 0) {
                       rage(level);
-                      return;
-                  }
+                      return;                  }
                   if (isTamed()) {
                       friend(level);
                       return;
@@ -2697,8 +2694,7 @@ jobs:
                       case "stai" -> run(p, s, Net.Action.MODE, "1", 0);
                       case "pazeste" -> run(p, s, Net.Action.MODE, "2", 0);
                       case "transforma" -> run(p, s, Net.Action.TRANSFORM, "", 0);
-                      case "cadou" -> run(p, s, Net.Action.GIFT, "", 0);
-                      case "stop" -> {
+                      case "cadou" -> run(p, s, Net.Action.GIFT, "", 0);                      case "stop" -> {
                           if (parts.length == 1) run(p, s, Net.Action.STOP, "", 0);
                           else execute(p, s, text);
                       }
@@ -3147,8 +3143,7 @@ jobs:
                               jaw.xRot = 1.2F;
                           }
                       }
-                      case PUNCH1 -> {
-                          monster.y = Choreo.key(t, 0, 2, 14, -3, 17, -3, Choreo.HIT1, 6, 28, 2);
+                      case PUNCH1 -> {                          monster.y = Choreo.key(t, 0, 2, 14, -3, 17, -3, Choreo.HIT1, 6, 28, 2);
                           monster.z = Choreo.key(t, 0, 0, 16, 3, Choreo.HIT1, -6, 28, -2, 36, 0);
                           aim(armL, foreL, feet, Choreo.key(t, 4, 1, 10, 0));
                           armL.zRot += Choreo.key(t, 6, 0, 16, -1.2F, 26, -0.4F);
@@ -3597,8 +3592,7 @@ jobs:
 
       - name: Cod Java - panou, taste, camera
         run: |
-          cd mod
-          J=src/main/java/com/horror/monstervillager/client
+          cd mod          J=src/main/java/com/horror/monstervillager/client
 
           cat > $J/ClientSetup.java <<'EOF'
           package com.horror.monstervillager.client;
@@ -3926,9 +3920,3 @@ jobs:
               @Override
               public boolean mouseScrolled(double x, double y, double delta) {
                   if (tab == 2) {
-                      scroll -= (int) Math.signum(delta);
-                      rebuildWidgets();
-                      return true;
-                  }
-                  return super.mouseScrolled(x, y, delta);
-              }
