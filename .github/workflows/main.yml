@@ -3747,7 +3747,7 @@ jobs:
                   e.enqueueWork(() -> CHANNEL.registerMessage(0, KillAll.class,
                           (m, b) -> b.writeUUID(m.monster()),
                           (FriendlyByteBuf b) -> new KillAll(b.readUUID()),
-                          Extra::handle,
+                          (m, ctx) -> handle(m, ctx),
                           Optional.of(NetworkDirection.PLAY_TO_SERVER)));
               }
 
@@ -3755,7 +3755,7 @@ jobs:
                   CHANNEL.sendToServer(new KillAll(monster));
               }
 
-              private static void handle(KillAll m, Supplier<NetworkEvent.Context> ctx) {
+              public static void handle(KillAll m, Supplier<NetworkEvent.Context> ctx) {
                   ctx.get().enqueueWork(() -> {
                       ServerPlayer p = ctx.get().getSender();
                       if (p == null) return;
