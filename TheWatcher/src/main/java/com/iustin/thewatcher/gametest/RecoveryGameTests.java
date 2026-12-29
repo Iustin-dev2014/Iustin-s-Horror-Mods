@@ -21,7 +21,7 @@ public final class RecoveryGameTests {
         throw new IllegalStateException("Game test class");
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 20)
+    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
     public static void restoresOwnedBlockMutation(GameTestHelper helper) {
         BlockPos position = helper.absolutePos(new BlockPos(1, 2, 1));
         helper.setBlock(position, Blocks.STONE);
