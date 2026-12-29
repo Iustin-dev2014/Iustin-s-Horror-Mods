@@ -24,7 +24,7 @@ jobs:
           mkdir -p mod && cd mod
           J=src/main/java/com/horror/monstervillager
           R=src/main/resources
-          mkdir -p $J/client $R/META-INF $R/assets/monstervillager/lang $R/assets/monstervillager/models/item $R/assets/monstervillager/textures/entity $R/data/monstervillager/damage_type $R/data/minecraft/tags/damage_type
+          mkdir -p $J/client $R/META-INF $R/assets/monstervillager/lang $R/assets/monstervillager/models/item $R/assets/monstervillager/textures/entity $R/assets/monstervillager/textures/item $R/data/monstervillager/damage_type $R/data/monstervillager/recipes $R/data/monstervillager/advancements $R/data/minecraft/tags/damage_type
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
@@ -46,7 +46,7 @@ jobs:
               id 'java'
               id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
           }
-          version = '3.0.0'
+          version = '4.0.0'
           group = 'com.horror.monstervillager'
           base { archivesName = 'monstervillager-1.20.1' }
           java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -67,9 +67,9 @@ jobs:
 
           [[mods]]
           modId="monstervillager"
-          version="3.0.0"
+          version="4.0.0"
           displayName="Monster Villager"
-          description='''Unul dintre sateni nu este ce pare.'''
+          description='''Unul dintre sateni nu este ce pare. Dar poate fi imblanzit...'''
 
           [[dependencies.monstervillager]]
           modId="forge"
@@ -94,13 +94,88 @@ jobs:
           {
             "entity.monstervillager.monster_villager": "Villager",
             "item.monstervillager.monster_villager_spawn_egg": "Monster Villager Spawn Egg",
-            "death.attack.monstervillager.punch": "%1$s a devenit compost"
+            "item.monstervillager.cursed_command_block": "Cursed Command Block",
+            "death.attack.monstervillager.punch": "%1$s a devenit compost",
+            "key.categories.monstervillager": "Monster Villager",
+            "key.monstervillager.panel": "Panoul monstrului",
+            "key.monstervillager.down": "Zbor: coboara",
+            "advancements.monstervillager.tamed.title": "Stapanul Blestemat",
+            "advancements.monstervillager.tamed.description": "Ai imblanzit monstrul. Acum iti zambeste...",
+            "advancements.monstervillager.rider.title": "Calaretul Celest",
+            "advancements.monstervillager.rider.description": "Ai incalecat Gardianul"
           }
           EOF
           cp $R/assets/monstervillager/lang/en_us.json $R/assets/monstervillager/lang/ro_ro.json
 
           cat > $R/assets/monstervillager/models/item/monster_villager_spawn_egg.json <<'EOF'
           {"parent":"minecraft:item/template_spawn_egg"}
+          EOF
+
+          # Command Block-ul blestemat: cub 3D cu tepi si cioburi care plutesc in jur
+          cat > $R/assets/monstervillager/models/item/cursed_command_block.json <<'EOF'
+          {
+            "parent": "minecraft:block/block",
+            "textures": {"all": "monstervillager:item/cursed_command_block", "particle": "monstervillager:item/cursed_command_block"},
+            "elements": [
+              {"from": [1,1,1], "to": [15,15,15], "faces": {
+                "north": {"uv": [0,0,16,16], "texture": "#all"}, "south": {"uv": [0,0,16,16], "texture": "#all"},
+                "east": {"uv": [0,0,16,16], "texture": "#all"}, "west": {"uv": [0,0,16,16], "texture": "#all"},
+                "up": {"uv": [0,0,16,16], "texture": "#all"}, "down": {"uv": [0,0,16,16], "texture": "#all"}}},
+              {"from": [2,15,2], "to": [4,20,4], "rotation": {"angle": 22.5, "axis": "z", "origin": [3,15,3]}, "faces": {
+                "north": {"uv": [0,0,2,5], "texture": "#all"}, "south": {"uv": [0,0,2,5], "texture": "#all"},
+                "east": {"uv": [0,0,2,5], "texture": "#all"}, "west": {"uv": [0,0,2,5], "texture": "#all"},
+                "up": {"uv": [0,0,2,2], "texture": "#all"}}},
+              {"from": [12,15,2], "to": [14,20,4], "rotation": {"angle": -22.5, "axis": "z", "origin": [13,15,3]}, "faces": {
+                "north": {"uv": [0,0,2,5], "texture": "#all"}, "south": {"uv": [0,0,2,5], "texture": "#all"},
+                "east": {"uv": [0,0,2,5], "texture": "#all"}, "west": {"uv": [0,0,2,5], "texture": "#all"},
+                "up": {"uv": [0,0,2,2], "texture": "#all"}}},
+              {"from": [17,10,7], "to": [19,12,9], "rotation": {"angle": 45, "axis": "y", "origin": [18,11,8]}, "faces": {
+                "north": {"uv": [7,7,9,9], "texture": "#all"}, "south": {"uv": [7,7,9,9], "texture": "#all"},
+                "east": {"uv": [7,7,9,9], "texture": "#all"}, "west": {"uv": [7,7,9,9], "texture": "#all"},
+                "up": {"uv": [7,7,9,9], "texture": "#all"}, "down": {"uv": [7,7,9,9], "texture": "#all"}}},
+              {"from": [-3,4,9], "to": [-1,6,11], "rotation": {"angle": 45, "axis": "x", "origin": [-2,5,10]}, "faces": {
+                "north": {"uv": [2,2,4,4], "texture": "#all"}, "south": {"uv": [2,2,4,4], "texture": "#all"},
+                "east": {"uv": [2,2,4,4], "texture": "#all"}, "west": {"uv": [2,2,4,4], "texture": "#all"},
+                "up": {"uv": [2,2,4,4], "texture": "#all"}, "down": {"uv": [2,2,4,4], "texture": "#all"}}}
+            ]
+          }
+          EOF
+
+          # Reteta: totemuri in sloturile 2,4,6,8 si command block in mijloc
+          cat > $R/data/monstervillager/recipes/cursed_command_block.json <<'EOF'
+          {
+            "type": "minecraft:crafting_shaped",
+            "category": "misc",
+            "pattern": [" T ", "TCT", " T "],
+            "key": {"T": {"item": "minecraft:totem_of_undying"}, "C": {"item": "minecraft:command_block"}},
+            "result": {"item": "monstervillager:cursed_command_block"}
+          }
+          EOF
+
+          cat > $R/data/monstervillager/advancements/tamed.json <<'EOF'
+          {
+            "display": {
+              "icon": {"item": "monstervillager:cursed_command_block"},
+              "title": {"translate": "advancements.monstervillager.tamed.title"},
+              "description": {"translate": "advancements.monstervillager.tamed.description"},
+              "background": "minecraft:textures/block/crying_obsidian.png",
+              "frame": "challenge", "show_toast": true, "announce_to_chat": true
+            },
+            "criteria": {"done": {"trigger": "minecraft:impossible"}}
+          }
+          EOF
+
+          cat > $R/data/monstervillager/advancements/rider.json <<'EOF'
+          {
+            "parent": "monstervillager:tamed",
+            "display": {
+              "icon": {"item": "minecraft:elytra"},
+              "title": {"translate": "advancements.monstervillager.rider.title"},
+              "description": {"translate": "advancements.monstervillager.rider.description"},
+              "frame": "goal", "show_toast": true, "announce_to_chat": true
+            },
+            "criteria": {"done": {"trigger": "minecraft:impossible"}}
+          }
           EOF
 
           cat > $R/data/monstervillager/damage_type/punch.json <<'EOF'
@@ -115,10 +190,11 @@ jobs:
         run: |
           cd mod
           cat > textures.py <<'EOF'
-          import zlib, struct, random
+          import zlib, struct, random, math
 
           W = H = 128
-          OUT = 'src/main/resources/assets/monstervillager/textures/entity/'
+          BASE = 'src/main/resources/assets/monstervillager/textures/'
+          OUT = BASE + 'entity/'
           random.seed(1337)
           img = [[(0, 0, 0, 0)] * W for _ in range(H)]
           eyes = [[(0, 0, 0, 0)] * W for _ in range(H)]
@@ -128,20 +204,29 @@ jobs:
               return tuple(max(0, min(255, v + d)) for v in c) + (255,)
 
           def put(t, x, y, c):
-              if 0 <= x < W and 0 <= y < H:
+              if 0 <= y < len(t) and 0 <= x < len(t[0]):
                   t[y][x] = c
 
-          def rect(x, y, w, h, c, n=8):
+          def rect(x, y, w, h, c, n=8, t=None):
               for j in range(y, y + h):
                   for i in range(x, x + w):
-                      put(img, i, j, shade(c, n))
+                      put(img if t is None else t, i, j, shade(c, n))
 
-          def box(u, v, w, h, d, c, n=8):
-              rect(u + d, v, w, d, c, n)
-              rect(u + d + w, v, w, d, tuple(int(k * .6) for k in c), n)
-              rect(u, v + d, 2 * d + 2 * w, h, c, n)
+          def box(u, v, w, h, d, c, n=8, t=None):
+              rect(u + d, v, w, d, c, n, t)
+              rect(u + d + w, v, w, d, tuple(int(k * .6) for k in c), n, t)
+              rect(u, v + d, 2 * d + 2 * w, h, c, n, t)
               for i in range(u, u + 2 * d + 2 * w):
-                  put(img, i, v + d + h - 1, shade(tuple(int(k * .65) for k in c), n))
+                  put(img if t is None else t, i, v + d + h - 1, shade(tuple(int(k * .65) for k in c), n))
+
+          def save(path, t):
+              height, width = len(t), len(t[0])
+              raw = b''.join(b'\x00' + b''.join(bytes(p) for p in row) for row in t)
+              def chunk(k, d):
+                  return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
+              with open(path, 'wb') as f:
+                  f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
+                          + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
 
           skin = (150, 128, 108)
           robe = (78, 54, 40)
@@ -213,16 +298,141 @@ jobs:
               if img[y][x][3]:
                   img[y][x] = shade(blood, 20)
 
-          def save(name, t):
-              raw = b''.join(b'\x00' + b''.join(bytes(p) for p in row) for row in t)
-              def chunk(k, d):
-                  return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
-              with open(OUT + name, 'wb') as f:
-                  f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', W, H, 8, 6, 0, 0, 0))
-                          + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+          # zambetul: dinti albi si obrajori roz
+          rect(0, 100, 16, 3, (245, 242, 232), 3)
+          rect(0, 108, 8, 3, (225, 110, 120), 6)
 
-          save('monster_villager.png', img)
-          save('monster_villager_eyes.png', eyes)
+          save(OUT + 'monster_villager.png', img)
+          save(OUT + 'monster_villager_eyes.png', eyes)
+
+          # ------------------------------------------------------------ Gardianul Celest
+          g = [[(0, 0, 0, 0)] * W for _ in range(H)]
+          ge = [[(0, 0, 0, 0)] * W for _ in range(H)]
+          white = (226, 232, 246)
+          gold = (250, 196, 62)
+          cyan = (60, 236, 255)
+
+          def scales(u, v, w, h, d, c):
+              box(u, v, w, h, d, c, 6, g)
+              for y in range(v + d, v + d + h):
+                  for x in range(u, u + 2 * d + 2 * w):
+                      if (x + (y // 2) * 2) % 4 == 0 and y % 2 == 0:
+                          put(g, x, y, shade((180, 192, 232), 5))
+
+          scales(0, 0, 14, 11, 24, white)
+          rect(24 + 14, 0, 14, 24, (255, 224, 140), 8, g)        # burta aurie
+          rect(0, 24, 76, 2, gold, 14, g)                          # dunga aurie
+          for x in range(2, 76, 7):
+              put(g, x, 30, cyan + (255,))
+              put(ge, x, 30, cyan + (255,))
+              put(g, x, 31, cyan + (255,))
+              put(ge, x, 31, (30, 150, 190, 255))
+          scales(76, 0, 6, 6, 10, white)
+          scales(76, 16, 10, 8, 10, white)
+          # fata (partea din fata a capului incepe la u+d, v+d)
+          hx, hy = 86, 26
+          rect(hx, hy, 10, 1, gold, 8, g)
+          for ex in (1, 7):
+              rect(hx + ex, hy + 2, 2, 2, cyan, 4, g)
+              rect(hx + ex, hy + 2, 2, 2, cyan, 4, ge)
+              put(g, hx + ex, hy + 2, (255, 255, 255, 255))
+          # ochi si pe lateralele capului
+          for sx in (80, 100):
+              rect(sx, 28, 3, 2, cyan, 4, g)
+              rect(sx, 28, 3, 2, cyan, 4, ge)
+          scales(0, 36, 6, 4, 8, white)
+          put(g, 9, 45, (90, 70, 110, 255))
+          put(g, 12, 45, (90, 70, 110, 255))
+          box(28, 36, 6, 2, 8, (255, 214, 130), 8, g)
+          box(56, 36, 2, 2, 10, gold, 16, g)
+          for x in range(56, 80, 3):
+              rect(x, 46, 1, 2, (180, 130, 30), 6, g)
+          scales(80, 36, 5, 11, 5, white)
+          box(100, 36, 6, 3, 7, gold, 14, g)
+          scales(0, 50, 8, 7, 12, white)
+          scales(40, 50, 5, 5, 12, white)
+          scales(0, 70, 3, 3, 12, (200, 214, 250))
+          box(74, 54, 2, 6, 2, cyan, 20, g)
+          box(74, 54, 2, 6, 2, cyan, 30, ge)
+          box(30, 72, 9, 1, 8, cyan, 20, g)
+          box(30, 72, 9, 1, 8, (30, 160, 200), 20, ge)
+          box(80, 56, 22, 2, 2, gold, 14, g)
+          box(80, 62, 10, 1, 1, (255, 234, 120), 6, g)
+          box(80, 62, 10, 1, 1, (255, 220, 90), 6, ge)
+          box(104, 62, 1, 1, 10, (255, 234, 120), 6, g)
+          box(104, 62, 1, 1, 10, (255, 220, 90), 6, ge)
+          box(80, 74, 10, 2, 9, (150, 40, 60), 10, g)
+          rect(80, 83, 38, 1, gold, 8, g)
+
+          def membrane(v, w, d):
+              """Membrana cosmica: gradient violet-albastru, stele luminoase, margine zimtata."""
+              for face in (d, d + w):
+                  for x in range(w):
+                      cut = int(4 * abs(math.sin(x * math.pi / 7)))
+                      for y in range(d):
+                          if y < cut:
+                              continue
+                          k = x / w
+                          c = (int(70 + 110 * k), int(60 + 40 * (y / d)), int(200 + 40 * (1 - k)))
+                          put(g, face + x, v + y, shade(c, 8))
+                          if y == cut:
+                              put(g, face + x, v + y, cyan + (255,))
+                              put(ge, face + x, v + y, (40, 170, 210, 255))
+                          elif x % 6 == 0:
+                              put(g, face + x, v + y, shade(gold, 10))
+                  for _ in range(26):
+                      x, y = face + random.randrange(w), v + random.randrange(5, d)
+                      put(g, x, y, (255, 255, 255, 255))
+                      put(ge, x, y, (200, 230, 255, 255))
+
+          membrane(88, 20, 20)
+          membrane(110, 22, 16)
+          save(OUT + 'guardian.png', g)
+          save(OUT + 'guardian_eyes.png', ge)
+
+          # ------------------------------------------------------------ Command Block blestemat (animat)
+          FRAMES = 6
+          cursed = [[(0, 0, 0, 255)] * 16 for _ in range(16 * FRAMES)]
+          random.seed(666)
+          base = [[shade(random.choice([(30, 8, 40), (44, 10, 54), (20, 4, 26)]), 6) for _ in range(16)] for _ in range(16)]
+          cracks = []
+          for start in ((1, 2), (14, 3), (3, 14), (13, 13), (8, 1)):
+              x, y = start
+              for _ in range(7):
+                  cracks.append((x, y))
+                  x = max(0, min(15, x + random.choice((-1, 0, 1))))
+                  y = max(0, min(15, y + (1 if y < 8 else -1)))
+          for f in range(FRAMES):
+              pulse = 0.5 + 0.5 * math.sin(f / FRAMES * 2 * math.pi)
+              for y in range(16):
+                  for x in range(16):
+                      c = base[y][x]
+                      if x in (0, 15) or y in (0, 15):
+                          c = (int(60 + 40 * pulse), 10, int(80 + 60 * pulse), 255)
+                      cursed[f * 16 + y][x] = c
+              for x, y in cracks:
+                  cursed[f * 16 + y][x] = (int(150 + 105 * pulse), int(20 * pulse), int(40 + 40 * pulse), 255)
+              # ochiul care se uita in alta parte la fiecare cadru
+              for y in range(5, 11):
+                  half = 5 if y in (7, 8) else 4 if y in (6, 9) else 2
+                  for x in range(8 - half, 8 + half):
+                      cursed[f * 16 + y][x] = (232, 220, 196, 255)
+              look = (-2, -1, 0, 2, 1, 0)[f]
+              for y in range(6, 10):
+                  for x in range(7 + look, 9 + look):
+                      cursed[f * 16 + y][x] = (220, 20, 30, 255) if y in (6, 9) else (10, 0, 0, 255)
+              # patratelele de command block, corupte
+              for cx, cy in ((2, 2), (12, 2), (2, 12), (12, 12)):
+                  for y in range(2):
+                      for x in range(2):
+                          on = random.random() < 0.7
+                          cursed[f * 16 + cy + y][cx + x] = (255, 120, 20, 255) if on else (90, 255, 140, 255)
+              for _ in range(5):
+                  x, y = random.randrange(16), random.randrange(16)
+                  cursed[f * 16 + y][x] = (200, 60, 255, 255)
+          save(BASE + 'item/cursed_command_block.png', cursed)
+          with open(BASE + 'item/cursed_command_block.png.mcmeta', 'w') as f:
+              f.write('{"animation":{"frametime":5,"interpolate":false}}')
           EOF
           python3 textures.py
 
@@ -238,6 +448,7 @@ jobs:
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
           import net.minecraft.world.item.Item;
+          import net.minecraft.world.item.Rarity;
           import net.minecraftforge.common.ForgeSpawnEggItem;
           import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
           import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
@@ -263,12 +474,16 @@ jobs:
               public static final RegistryObject<Item> EGG = ITEMS.register("monster_villager_spawn_egg",
                       () -> new ForgeSpawnEggItem(STALKER, 0x563C33, 0xB00000, new Item.Properties()));
 
+              public static final RegistryObject<Item> CURSED = ITEMS.register("cursed_command_block",
+                      () -> new CursedItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+
               public MonsterMod() {
                   IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
                   ENTITIES.register(bus);
                   ITEMS.register(bus);
                   bus.addListener(this::attributes);
                   bus.addListener(this::tabs);
+                  Net.register();
               }
 
               private void attributes(EntityAttributeCreationEvent e) {
@@ -277,6 +492,150 @@ jobs:
 
               private void tabs(BuildCreativeModeTabContentsEvent e) {
                   if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(EGG);
+                  if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) e.accept(CURSED);
+              }
+          }
+          EOF
+
+          cat > $J/CursedItem.java <<'EOF'
+          package com.horror.monstervillager;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.sounds.SoundEvents;
+          import net.minecraft.sounds.SoundSource;
+          import net.minecraft.world.entity.Entity;
+          import net.minecraft.world.item.Item;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraft.world.item.TooltipFlag;
+          import net.minecraft.world.level.Level;
+
+          import javax.annotation.Nullable;
+          import java.util.List;
+
+          /** Command Block-ul blestemat: cheia imblanzirii. */
+          public class CursedItem extends Item {
+              public CursedItem(Properties properties) { super(properties); }
+
+              @Override
+              public boolean isFoil(ItemStack stack) { return true; }
+
+              @Override
+              public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
+                  lines.add(Component.literal("Ceva din el iti sopteste comenzi...").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
+                  lines.add(Component.literal("Click dreapta pe satenul-monstru").withStyle(ChatFormatting.DARK_RED));
+                  lines.add(Component.literal("abc123xyz").withStyle(ChatFormatting.OBFUSCATED, ChatFormatting.RED));
+              }
+
+              /** Soapte rare cat il tii in mana. */
+              @Override
+              public void inventoryTick(ItemStack stack, Level level, Entity holder, int slot, boolean selected) {
+                  if (!level.isClientSide && selected && level.random.nextInt(260) == 0) {
+                      level.playSound(null, holder.blockPosition(), SoundEvents.WARDEN_NEARBY_CLOSEST, SoundSource.PLAYERS, 0.5F, 1.6F);
+                  }
+              }
+          }
+          EOF
+
+          cat > $J/Controls.java <<'EOF'
+          package com.horror.monstervillager;
+
+          /** Tastele de zbor, scrise doar de client (zborul este calculat de client). */
+          public final class Controls {
+              public static boolean up, down, boost;
+          }
+          EOF
+
+          cat > $J/Net.java <<'EOF'
+          package com.horror.monstervillager;
+
+          import com.horror.monstervillager.client.ClientHooks;
+          import net.minecraft.network.FriendlyByteBuf;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.fml.DistExecutor;
+          import net.minecraftforge.network.NetworkDirection;
+          import net.minecraftforge.network.NetworkEvent;
+          import net.minecraftforge.network.NetworkRegistry;
+          import net.minecraftforge.network.PacketDistributor;
+          import net.minecraftforge.network.simple.SimpleChannel;
+
+          import java.util.Optional;
+          import java.util.UUID;
+          import java.util.function.Supplier;
+
+          public class Net {
+              private static final String VERSION = "1";
+              public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+                      new ResourceLocation(MonsterMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
+
+              /** Butoanele din GUI. */
+              public enum Action { OPEN, COMMAND, MODE, TRANSFORM, CALL, GIFT, RELEASE, STOP, KILL, KILL_HOSTILES }
+
+              public record ActionMsg(Action action, UUID monster, String arg, int target) {
+                  static void write(ActionMsg m, FriendlyByteBuf b) {
+                      b.writeEnum(m.action);
+                      b.writeUUID(m.monster);
+                      b.writeUtf(m.arg);
+                      b.writeInt(m.target);
+                  }
+
+                  static ActionMsg read(FriendlyByteBuf b) {
+                      return new ActionMsg(b.readEnum(Action.class), b.readUUID(), b.readUtf(), b.readInt());
+                  }
+
+                  static void handle(ActionMsg m, Supplier<NetworkEvent.Context> ctx) {
+                      ctx.get().enqueueWork(() -> {
+                          ServerPlayer sender = ctx.get().getSender();
+                          if (sender != null) Pet.handle(sender, m);
+                      });
+                      ctx.get().setPacketHandled(true);
+                  }
+              }
+
+              public record OpenMsg(UUID monster, int mode, boolean guardian, boolean busy, String info) {
+                  static void write(OpenMsg m, FriendlyByteBuf b) {
+                      b.writeUUID(m.monster);
+                      b.writeInt(m.mode);
+                      b.writeBoolean(m.guardian);
+                      b.writeBoolean(m.busy);
+                      b.writeUtf(m.info);
+                  }
+
+                  static OpenMsg read(FriendlyByteBuf b) {
+                      return new OpenMsg(b.readUUID(), b.readInt(), b.readBoolean(), b.readBoolean(), b.readUtf());
+                  }
+
+                  static void handle(OpenMsg m, Supplier<NetworkEvent.Context> ctx) {
+                      ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientHooks.open(m)));
+                      ctx.get().setPacketHandled(true);
+                  }
+              }
+
+              public record LogMsg(Component text) {
+                  static void write(LogMsg m, FriendlyByteBuf b) { b.writeComponent(m.text); }
+
+                  static LogMsg read(FriendlyByteBuf b) { return new LogMsg(b.readComponent()); }
+
+                  static void handle(LogMsg m, Supplier<NetworkEvent.Context> ctx) {
+                      ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientHooks.log(m.text())));
+                      ctx.get().setPacketHandled(true);
+                  }
+              }
+
+              public static void register() {
+                  CHANNEL.registerMessage(0, ActionMsg.class, ActionMsg::write, ActionMsg::read, ActionMsg::handle,
+                          Optional.of(NetworkDirection.PLAY_TO_SERVER));
+                  CHANNEL.registerMessage(1, OpenMsg.class, OpenMsg::write, OpenMsg::read, OpenMsg::handle,
+                          Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+                  CHANNEL.registerMessage(2, LogMsg.class, LogMsg::write, LogMsg::read, LogMsg::handle,
+                          Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+              }
+
+              public static void send(ServerPlayer p, Object msg) {
+                  CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), msg);
               }
           }
           EOF
@@ -392,9 +751,151 @@ jobs:
           }
           EOF
 
+          cat > $J/VillageData.java <<'EOF'
+          package com.horror.monstervillager;
+
+          import net.minecraft.nbt.CompoundTag;
+          import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.world.level.saveddata.SavedData;
+
+          import java.util.HashSet;
+          import java.util.Set;
+
+          public class VillageData extends SavedData {
+              public final Set<Long> villages = new HashSet<>();
+
+              public static VillageData get(ServerLevel level) {
+                  return level.getDataStorage().computeIfAbsent(VillageData::load, VillageData::new, "monstervillager_villages");
+              }
+
+              private static VillageData load(CompoundTag tag) {
+                  VillageData d = new VillageData();
+                  for (long v : tag.getLongArray("villages")) d.villages.add(v);
+                  return d;
+              }
+
+              @Override
+              public CompoundTag save(CompoundTag tag) {
+                  tag.putLongArray("villages", villages.stream().mapToLong(Long::longValue).toArray());
+                  return tag;
+              }
+          }
+          EOF
+
+          cat > $J/CommonEvents.java <<'EOF'
+          package com.horror.monstervillager;
+
+          import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.tags.DamageTypeTags;
+          import net.minecraft.tags.StructureTags;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.Mob;
+          import net.minecraft.world.entity.npc.Villager;
+          import net.minecraft.world.level.levelgen.structure.StructureStart;
+          import net.minecraftforge.event.ServerChatEvent;
+          import net.minecraftforge.event.TickEvent;
+          import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+          import net.minecraftforge.event.entity.EntityMountEvent;
+          import net.minecraftforge.event.entity.living.LivingAttackEvent;
+          import net.minecraftforge.event.entity.player.PlayerEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+
+          @Mod.EventBusSubscriber(modid = MonsterMod.ID)
+          public class CommonEvents {
+
+              /** Fiecare sat generat primeste un impostor. */
+              @SubscribeEvent
+              public static void levelTick(TickEvent.LevelTickEvent e) {
+                  if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
+                  if (level.getGameTime() % 60 != 0) return;
+                  for (ServerPlayer p : level.players()) {
+                      for (Villager v : level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(80, 40, 80))) {
+                          StructureStart start = level.structureManager().getStructureWithPieceAt(v.blockPosition(), StructureTags.VILLAGE);
+                          if (!start.isValid()) continue;
+                          VillageData data = VillageData.get(level);
+                          long key = start.getChunkPos().toLong();
+                          if (data.villages.contains(key)) continue;
+                          StalkerEntity s = MonsterMod.STALKER.get().create(level);
+                          if (s == null) continue;
+                          s.moveTo(v.getX(), v.getY(), v.getZ(), v.getYRot(), 0F);
+                          if (level.addFreshEntity(s)) {
+                              data.villages.add(key);
+                              data.setDirty();
+                          }
+                      }
+                  }
+              }
+
+              @SubscribeEvent
+              public static void mount(EntityMountEvent e) {
+                  if (e.getLevel().isClientSide || !e.isDismounting()) return;
+                  if (e.getEntityBeingMounted() instanceof StalkerEntity s && e.getEntityMounting() instanceof LivingEntity rider
+                          && s.isActive() && !s.releasing && s.isAlive() && !s.isRemoved()
+                          && rider.isAlive() && !rider.isRemoved()) {
+                      e.setCanceled(true);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void attack(LivingAttackEvent e) {
+                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
+                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                      e.setCanceled(true);
+                  }
+              }
+
+              /** Ordine din chat: "!vino", "!give @s diamond", "!omoara zombie". */
+              @SubscribeEvent
+              public static void chat(ServerChatEvent e) {
+                  String text = e.getRawText();
+                  if (!text.startsWith("!") || text.length() < 2) return;
+                  ServerPlayer p = e.getPlayer();
+                  StalkerEntity s = Pet.nearest(p);
+                  if (s == null) return;
+                  e.setCanceled(true);
+                  Pet.chat(p, s, text.substring(1));
+              }
+
+              /** Repara mob-urile ramase inghetate daca serverul s-a oprit in timpul scenei. */
+              @SubscribeEvent
+              public static void join(EntityJoinLevelEvent e) {
+                  if (e.getLevel().isClientSide || !e.loadedFromDisk() || !(e.getEntity() instanceof Mob m)) return;
+                  if (m.getPersistentData().getBoolean("mv_frozen")) {
+                      m.setNoAi(false);
+                      m.getPersistentData().remove("mv_frozen");
+                  }
+              }
+
+              /** Prietenul te urmeaza si prin portaluri. */
+              @SubscribeEvent
+              public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+                  if (!(e.getEntity() instanceof ServerPlayer p)) return;
+                  for (StalkerEntity s : Pet.owned(p)) {
+                      if (s.mode() != StalkerEntity.STAY && !s.isActive() && !s.isVehicle()) s.teleportNear(p);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
+                  if (e.getEntity().getVehicle() instanceof StalkerEntity s) {
+                      if (s.isActive()) s.abort();
+                      else e.getEntity().stopRiding();
+                  }
+              }
+          }
+          EOF
+
+      - name: Cod Java - monstrul si prietenia
+        run: |
+          cd mod
+          J=src/main/java/com/horror/monstervillager
+
           cat > $J/StalkerEntity.java <<'EOF'
           package com.horror.monstervillager;
 
+          import net.minecraft.ChatFormatting;
           import net.minecraft.core.BlockPos;
           import net.minecraft.core.Direction;
           import net.minecraft.core.particles.BlockParticleOption;
@@ -404,6 +905,7 @@ jobs:
           import net.minecraft.core.registries.Registries;
           import net.minecraft.nbt.CompoundTag;
           import net.minecraft.nbt.NbtUtils;
+          import net.minecraft.network.chat.Component;
           import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
           import net.minecraft.network.syncher.EntityDataAccessor;
           import net.minecraft.network.syncher.EntityDataSerializers;
@@ -412,24 +914,35 @@ jobs:
           import net.minecraft.resources.ResourceLocation;
           import net.minecraft.server.level.ServerLevel;
           import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.server.level.TicketType;
           import net.minecraft.sounds.SoundEvent;
           import net.minecraft.sounds.SoundEvents;
           import net.minecraft.sounds.SoundSource;
           import net.minecraft.tags.DamageTypeTags;
           import net.minecraft.util.Mth;
+          import net.minecraft.world.InteractionHand;
+          import net.minecraft.world.InteractionResult;
           import net.minecraft.world.damagesource.DamageSource;
           import net.minecraft.world.damagesource.DamageType;
           import net.minecraft.world.effect.MobEffectInstance;
           import net.minecraft.world.effect.MobEffects;
           import net.minecraft.world.entity.Entity;
+          import net.minecraft.world.entity.EntityDimensions;
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.Mob;
+          import net.minecraft.world.entity.MoverType;
           import net.minecraft.world.entity.PathfinderMob;
+          import net.minecraft.world.entity.Pose;
           import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
           import net.minecraft.world.entity.ai.attributes.Attributes;
           import net.minecraft.world.entity.ai.goal.FloatGoal;
           import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+          import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+          import net.minecraft.world.entity.decoration.ArmorStand;
+          import net.minecraft.world.entity.monster.Enemy;
           import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.level.ChunkPos;
           import net.minecraft.world.level.Level;
           import net.minecraft.world.level.block.Blocks;
           import net.minecraft.world.level.block.ComposterBlock;
@@ -438,15 +951,35 @@ jobs:
           import net.minecraft.world.phys.Vec3;
           import org.joml.Vector3f;
 
+          import javax.annotation.Nullable;
+          import java.util.ArrayDeque;
+          import java.util.Comparator;
+          import java.util.Deque;
+          import java.util.Optional;
+          import java.util.Set;
+          import java.util.UUID;
+
           public class StalkerEntity extends PathfinderMob {
               private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.INT);
               private static final EntityDataAccessor<Integer> VICTIM = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.INT);
               private static final EntityDataAccessor<Float> FACING = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.FLOAT);
+              private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+              private static final EntityDataAccessor<Boolean> SMILING = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
+              private static final EntityDataAccessor<Boolean> GUARDIAN = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               private static final ResourceKey<DamageType> COMPOST_DAMAGE =
                       ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(MonsterMod.ID, "punch"));
               private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.9F, 0.02F, 0.02F), 1.8F);
+              private static final DustParticleOptions CYAN = new DustParticleOptions(new Vector3f(0.2F, 0.95F, 1F), 1.6F);
+              private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1F, 0.8F, 0.2F), 1.6F);
+              /** Tine chunk-ul prietenului incarcat ca sa nu ramana in urma. */
+              private static final TicketType<ChunkPos> PET_TICKET =
+                      TicketType.create("monstervillager_pet", Comparator.comparingLong(ChunkPos::toLong), 100);
+
+              public static final int FOLLOW = 0, STAY = 1, GUARD = 2;
+              public static final int MORPH_TICKS = 30;
 
               public int stateTicks;
+              public int morphTicks = MORPH_TICKS;
               public boolean releasing;
 
               private BlockPos bin;
@@ -454,6 +987,12 @@ jobs:
               private Vec3 dragFrom = Vec3.ZERO, dragTo = Vec3.ZERO;
               private int dragLength = 20;
               private float turnFrom, turnTo;
+
+              private int mode = FOLLOW;
+              private int giftTimer = 2400;
+              private String ownerName = "";
+              private final Deque<UUID> targets = new ArrayDeque<>();
+              private LivingEntity held;
 
               public StalkerEntity(EntityType<? extends StalkerEntity> type, Level level) {
                   super(type, level);
@@ -471,7 +1010,13 @@ jobs:
               @Override
               protected void registerGoals() {
                   goalSelector.addGoal(0, new FloatGoal(this));
-                  goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.5D));
+                  goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.5D) {
+                      @Override
+                      public boolean canUse() { return !isTamed() && super.canUse(); }
+
+                      @Override
+                      public boolean canContinueToUse() { return !isTamed() && super.canContinueToUse(); }
+                  });
               }
 
               @Override
@@ -480,18 +1025,44 @@ jobs:
                   entityData.define(PHASE, 0);
                   entityData.define(VICTIM, -1);
                   entityData.define(FACING, 0F);
+                  entityData.define(OWNER, Optional.empty());
+                  entityData.define(SMILING, false);
+                  entityData.define(GUARDIAN, false);
               }
 
               @Override
               public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
                   super.onSyncedDataUpdated(key);
                   if (PHASE.equals(key)) stateTicks = 0;
+                  if (GUARDIAN.equals(key)) {
+                      refreshDimensions();
+                      setMaxUpStep(isGuardian() ? 1.2F : 0.6F);
+                      morphTicks = 0;
+                  }
               }
 
               public Choreo.Phase phase() { return Choreo.Phase.values()[entityData.get(PHASE)]; }
               public boolean isActive() { return phase() != Choreo.Phase.NONE; }
               public int victimId() { return entityData.get(VICTIM); }
               public float facing() { return entityData.get(FACING); }
+              public boolean isTamed() { return entityData.get(OWNER).isPresent(); }
+              public UUID ownerId() { return entityData.get(OWNER).orElse(null); }
+              public boolean isOwner(Entity e) { return e != null && e.getUUID().equals(ownerId()); }
+              public String ownerName() { return ownerName; }
+              public boolean isSmiling() { return entityData.get(SMILING); }
+              public boolean isGuardian() { return entityData.get(GUARDIAN); }
+              public int mode() { return mode; }
+
+              public void setMode(int m) {
+                  mode = Mth.clamp(m, FOLLOW, GUARD);
+                  getNavigation().stop();
+              }
+
+              @Nullable
+              public ServerPlayer owner() {
+                  UUID id = ownerId();
+                  return id == null || level().getServer() == null ? null : level().getServer().getPlayerList().getPlayer(id);
+              }
 
               /** Timpul animatiei, lin intre tick-uri. */
               public float animTime(float partial) { return Math.max(0F, stateTicks - 1 + partial); }
@@ -520,18 +1091,147 @@ jobs:
                   return toWorld(position(), Choreo.point(Choreo.victim(phase(), stateTicks), 0F));
               }
 
+              // ------------------------------------------------------------ imblanzire
+
+              @Override
+              protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+                  boolean cursed = player.getItemInHand(hand).is(MonsterMod.CURSED.get());
+                  if (isActive() || player.isSpectator()) return InteractionResult.PASS;
+                  if (!cursed && (hand != InteractionHand.MAIN_HAND || !isTamed())) return InteractionResult.PASS;
+                  if (level().isClientSide) return InteractionResult.SUCCESS;
+                  ServerPlayer p = (ServerPlayer) player;
+                  if (isTamed() && !isOwner(p)) {
+                      p.displayClientMessage(Component.literal("El il are deja de stapan pe " + ownerName + ". Doar " + ownerName + " poate renunta la el.")
+                              .withStyle(ChatFormatting.RED), false);
+                      sound(SoundEvents.VILLAGER_NO, 1F, 0.6F);
+                      return InteractionResult.CONSUME;
+                  }
+                  if (!isTamed()) {
+                      tame(p);
+                      if (!p.getAbilities().instabuild) p.getItemInHand(hand).shrink(1);
+                  } else if (p.isShiftKeyDown()) {
+                      Pet.open(p, this);
+                  } else if (isGuardian()) {
+                      if (p.startRiding(this)) Pet.award(p, "rider");
+                  } else if (isSmiling()) {
+                      setGuardian(true);
+                  } else {
+                      p.displayClientMessage(Component.literal("Asteapta sa iti zambeasca..."), true);
+                  }
+                  return InteractionResult.CONSUME;
+              }
+
+              private void tame(ServerPlayer p) {
+                  ServerLevel level = (ServerLevel) level();
+                  entityData.set(OWNER, Optional.of(p.getUUID()));
+                  ownerName = p.getGameProfile().getName();
+                  mode = FOLLOW;
+                  giftTimer = 1200;
+                  targets.clear();
+                  setHealth(getMaxHealth());
+                  burst(level, ParticleTypes.SOUL_FIRE_FLAME, position().add(0, 1, 0), 60, 0.6);
+                  burst(level, ParticleTypes.HEART, position().add(0, 2.1, 0), 14, 0.5);
+                  burst(level, ParticleTypes.ENCHANT, position().add(0, 1.8, 0), 90, 0.8);
+                  sound(SoundEvents.EVOKER_PREPARE_SUMMON, 2F, 0.6F);
+                  sound(SoundEvents.VILLAGER_CELEBRATE, 2F, 0.7F);
+                  Pet.award(p, "tamed");
+                  p.sendSystemMessage(Component.literal("Monstrul te considera STAPAN. Apasa G pentru panoul de comanda.")
+                          .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+              }
+
+              /** Stapanul renunta la el: abia acum il poate imblanzi altcineva. */
+              public void untame() {
+                  abort();
+                  targets.clear();
+                  setGuardian(false);
+                  entityData.set(SMILING, false);
+                  entityData.set(OWNER, Optional.empty());
+                  ownerName = "";
+                  sound(SoundEvents.VILLAGER_NO, 2F, 0.5F);
+              }
+
+              public void setGuardian(boolean value) {
+                  if (value == isGuardian() || level().isClientSide) return;
+                  if (!value) ejectForMorph();
+                  entityData.set(GUARDIAN, value);
+                  ServerLevel level = (ServerLevel) level();
+                  Vec3 c = position().add(0, 1.4, 0);
+                  burst(level, ParticleTypes.TOTEM_OF_UNDYING, c, 180, 0.9);
+                  burst(level, ParticleTypes.END_ROD, c, 90, 1.2);
+                  burst(level, CYAN, c, 80, 1.4);
+                  burst(level, GOLD, c, 80, 1.4);
+                  level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+                  if (value) {
+                      sound(SoundEvents.TOTEM_USE, 1.5F, 1F);
+                      sound(SoundEvents.ENDER_DRAGON_GROWL, 1.5F, 1.5F);
+                      sound(SoundEvents.BEACON_ACTIVATE, 2F, 1.2F);
+                  } else {
+                      sound(SoundEvents.BEACON_DEACTIVATE, 2F, 1F);
+                  }
+              }
+
+              private void ejectForMorph() {
+                  if (!isActive()) ejectPassengers();
+              }
+
+              // ------------------------------------------------------------ tinte
+
+              public static boolean validTarget(StalkerEntity self, LivingEntity e) {
+                  return e.isAlive() && !(e instanceof StalkerEntity) && !(e instanceof ArmorStand)
+                          && !self.isOwner(e) && !e.isSpectator();
+              }
+
+              /** Pune o tinta la coada; executia porneste cand e liber. */
+              public boolean command(LivingEntity target) {
+                  if (!validTarget(this, target) || target.level() != level() || targets.size() >= 30) return false;
+                  if (target == held || targets.contains(target.getUUID())) return false;
+                  targets.add(target.getUUID());
+                  return true;
+              }
+
+              public void stopAll() {
+                  targets.clear();
+                  if (isActive()) abort();
+              }
+
+              private void nextTarget(ServerLevel level) {
+                  UUID id = targets.poll();
+                  if (id == null) return;
+                  if (!(level.getEntity(id) instanceof LivingEntity e) || !validTarget(this, e) || distanceTo(e) > 80) return;
+                  if (e instanceof EnderDragon) {
+                      // prea mare pentru composter: il loveste direct
+                      burst(level, ParticleTypes.EXPLOSION_EMITTER, e.position(), 3, 2);
+                      burst(level, RED, e.position(), 300, 3);
+                      sound(SoundEvents.WARDEN_SONIC_BOOM, 4F, 0.7F);
+                      e.kill();
+                      return;
+                  }
+                  start(e);
+              }
+
               @Override
               public boolean hurt(DamageSource source, float amount) {
                   if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
-                  if (!level().isClientSide && !isActive()
-                          && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && p.isAlive()) {
-                      start(p);
+                  if (!level().isClientSide && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && p.isAlive()) {
+                      if (isTamed()) {
+                          if (isOwner(p)) {
+                              burst((ServerLevel) level(), ParticleTypes.HEART, position().add(0, 2.1, 0), 3, 0.3);
+                          } else {
+                              command(p);
+                          }
+                      } else if (!isActive()) {
+                          start(p);
+                      }
                   }
                   return false;
               }
 
-              private void start(ServerPlayer p) {
+              private void start(LivingEntity p) {
+                  ServerLevel level = (ServerLevel) level();
+                  if (isGuardian()) setGuardian(false);
+                  ejectPassengers();
                   p.stopRiding();
+                  p.ejectPassengers();
                   double dx = getX() - p.getX();
                   double dz = getZ() - p.getZ();
                   double len = Math.sqrt(dx * dx + dz * dz);
@@ -542,17 +1242,39 @@ jobs:
                   teleportTo(p.getX() + dx * 2.2, p.getY(), p.getZ() + dz * 2.2);
                   entityData.set(FACING, yawOf(-dx, -dz));
                   entityData.set(VICTIM, p.getId());
+                  entityData.set(SMILING, false);
+                  held = p;
+                  freeze(p, true);
                   setPhase(Choreo.Phase.TRANSFORM);
                   p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 10, false, false));
-                  burst((ServerLevel) level(), RED, position().add(0, 1.4, 0), 30, 0.3);
+                  burst(level, RED, position().add(0, 1.4, 0), 30, 0.3);
                   sound(SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.5F, 0.5F);
                   sound(SoundEvents.WARDEN_HEARTBEAT, 3F, 1F);
+              }
+
+              /** Opreste AI-ul unui mob prins; marcajul permite repararea dupa o repornire. */
+              private static void freeze(LivingEntity e, boolean on) {
+                  if (!(e instanceof Mob m)) return;
+                  CompoundTag data = m.getPersistentData();
+                  if (on) {
+                      if (!m.isNoAi()) {
+                          m.setNoAi(true);
+                          data.putBoolean("mv_frozen", true);
+                      }
+                  } else if (data.getBoolean("mv_frozen")) {
+                      m.setNoAi(false);
+                      data.remove("mv_frozen");
+                  }
               }
 
               private void release() {
                   releasing = true;
                   ejectPassengers();
                   releasing = false;
+                  if (held != null) {
+                      freeze(held, false);
+                      held = null;
+                  }
               }
 
               private void restoreBin() {
@@ -573,12 +1295,27 @@ jobs:
               }
 
               @Override
+              public void remove(RemovalReason reason) {
+                  if (!level().isClientSide && isActive()) {
+                      release();
+                      restoreBin();
+                  }
+                  super.remove(reason);
+              }
+
+              @Override
               public void tick() {
                   noPhysics = isActive();
                   super.tick();
-                  if (!level().isClientSide) setNoGravity(isActive());
+                  if (morphTicks < MORPH_TICKS) morphTicks++;
+                  if (!level().isClientSide) setNoGravity(isActive() || getControllingPassenger() != null);
                   if (!isActive()) {
-                      if (!level().isClientSide && bin != null) restoreBin();
+                      if (!level().isClientSide) {
+                          if (bin != null) restoreBin();
+                          if (isTamed() && isAlive() && tickCount % 20 == 0) {
+                              ((ServerLevel) level()).getChunkSource().addRegionTicket(PET_TICKET, chunkPosition(), 2, chunkPosition());
+                          }
+                      }
                       return;
                   }
                   stateTicks++;
@@ -601,7 +1338,8 @@ jobs:
                       return;
                   }
                   Entity entity = level.getEntity(victimId());
-                  if (!(entity instanceof ServerPlayer p) || !p.isAlive() || p.level() != level || p.hasDisconnected()) {
+                  if (!(entity instanceof LivingEntity p) || !p.isAlive() || p.level() != level
+                          || (p instanceof ServerPlayer sp && sp.hasDisconnected())) {
                       abort();
                       return;
                   }
@@ -680,7 +1418,7 @@ jobs:
               }
 
               /** Efectele unei lovituri: particule rosii, sunet, tresarire. */
-              private void strike(ServerLevel level, ServerPlayer p, Choreo.Phase phase, float force) {
+              private void strike(ServerLevel level, LivingEntity p, Choreo.Phase phase, float force) {
                   boolean slam = phase == Choreo.Phase.SLAM;
                   Vec3 at = slam ? victimCenter() : top();
                   burst(level, RED, at, (int) (35 * force), 0.45);
@@ -702,8 +1440,13 @@ jobs:
                           sound(SoundEvents.PLAYER_ATTACK_STRONG, 3F, 0.6F);
                       }
                   }
-                  if (!p.getAbilities().invulnerable) p.setHealth(Math.max(2F, p.getHealth() - 2F));
-                  p.connection.send(new ClientboundHurtAnimationPacket(p));
+                  if (p instanceof ServerPlayer sp) {
+                      if (!sp.getAbilities().invulnerable) p.setHealth(Math.max(2F, p.getHealth() - 2F));
+                      sp.connection.send(new ClientboundHurtAnimationPacket(sp));
+                  } else {
+                      p.setHealth(Math.min(p.getHealth(), Math.max(1F, p.getHealth() - 2F)));
+                      level.broadcastDamageEvent(p, level.damageSources().generic());
+                  }
               }
 
               private boolean freeSpot(ServerLevel level, BlockPos pos) {
@@ -793,17 +1536,19 @@ jobs:
                   if (t % 30 == 15) sound(SoundEvents.PLAYER_HURT, 1F, 1.3F);
               }
 
-              private void finish(ServerLevel level, ServerPlayer p) {
+              private void finish(ServerLevel level, LivingEntity p) {
                   Vec3 spot = position().add(forwardVec().scale(2.9));
                   release();
                   p.teleportTo(spot.x, getY() + 0.1, spot.z);
                   setPhase(Choreo.Phase.AFTER);
                   DamageSource source = new DamageSource(level.registryAccess()
                           .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(COMPOST_DAMAGE), this);
+                  p.invulnerableTime = 0;
                   p.hurt(source, Float.MAX_VALUE);
+                  if (p.isAlive() && !(p instanceof Player)) p.kill();
               }
 
-              private void sound(SoundEvent s, float volume, float pitch) {
+              public void sound(SoundEvent s, float volume, float pitch) {
                   level().playSound(null, getX(), getY(), getZ(), s, SoundSource.HOSTILE, volume, pitch);
               }
 
@@ -814,6 +1559,13 @@ jobs:
                       tag.put("BinPos", NbtUtils.writeBlockPos(bin));
                       tag.put("BinState", NbtUtils.writeBlockState(binOriginal));
                   }
+                  if (isTamed()) {
+                      tag.putUUID("Stapan", ownerId());
+                      tag.putString("StapanNume", ownerName);
+                      tag.putInt("Mod", mode);
+                      tag.putInt("Cadou", giftTimer);
+                      tag.putBoolean("Gardian", isGuardian());
+                  }
               }
 
               @Override
@@ -823,12 +1575,26 @@ jobs:
                       bin = NbtUtils.readBlockPos(tag.getCompound("BinPos"));
                       binOriginal = NbtUtils.readBlockState(level().holderLookup(Registries.BLOCK), tag.getCompound("BinState"));
                   }
+                  if (tag.hasUUID("Stapan")) {
+                      entityData.set(OWNER, Optional.of(tag.getUUID("Stapan")));
+                      ownerName = tag.getString("StapanNume");
+                      mode = tag.getInt("Mod");
+                      giftTimer = tag.getInt("Cadou");
+                      entityData.set(GUARDIAN, tag.getBoolean("Gardian"));
+                  }
               }
+
+              // ------------------------------------------------------------ comportament
 
               @Override
               public void aiStep() {
                   super.aiStep();
-                  if (level().isClientSide || isActive()) return;
+                  if (level().isClientSide || isActive() || !isAlive()) return;
+                  ServerLevel level = (ServerLevel) level();
+                  if (isTamed()) {
+                      friend(level);
+                      return;
+                  }
                   Player p = level().getNearestPlayer(this, 16);
                   if (p == null || p.isSpectator()) return;
                   getLookControl().setLookAt(p, 60F, 60F);
@@ -845,139 +1611,424 @@ jobs:
                   }
               }
 
+              /** Viata de prieten: zambeste, urmeaza, pazeste, aduce cadouri. */
+              private void friend(ServerLevel level) {
+                  if (!targets.isEmpty()) {
+                      nextTarget(level);
+                      return;
+                  }
+                  ServerPlayer o = owner();
+                  boolean here = o != null && o.level() == level && o.isAlive() && !o.isSpectator();
+                  boolean ridden = getControllingPassenger() != null;
+                  boolean smile = here && !ridden && distanceTo(o) < 10 && hasLineOfSight(o);
+                  entityData.set(SMILING, smile);
+                  if (ridden) {
+                      rideEffects(level, (ServerPlayer) getControllingPassenger());
+                      return;
+                  }
+                  if (isGuardian() && tickCount % 4 == 0) {
+                      burst(level, tickCount % 8 == 0 ? CYAN : GOLD, position().add(0, 1.5, 0), 2, 1.0);
+                  }
+                  // planeaza usor daca a ramas in aer
+                  if (isGuardian() && !onGround() && getDeltaMovement().y < -0.12) {
+                      setDeltaMovement(getDeltaMovement().x, -0.12, getDeltaMovement().z);
+                  }
+                  if (!here) return;
+                  double dist = distanceTo(o);
+                  if (smile) {
+                      getLookControl().setLookAt(o, 60F, 60F);
+                      if (tickCount % 50 == 0) burst(level, ParticleTypes.HEART, position().add(0, isGuardian() ? 2.8 : 2.2, 0), 2, 0.3);
+                  }
+                  if (mode != STAY) {
+                      if (dist > 24) {
+                          teleportNear(o);
+                      } else if (dist > (isGuardian() ? 6 : 3.5)) {
+                          if (tickCount % 10 == 0) getNavigation().moveTo(o, 0.7D);
+                      } else {
+                          getNavigation().stop();
+                      }
+                  }
+                  if (mode == GUARD && tickCount % 20 == 0) {
+                      level.getEntitiesOfClass(LivingEntity.class, o.getBoundingBox().inflate(10, 5, 10),
+                                      e -> e instanceof Enemy && validTarget(this, e) && o.hasLineOfSight(e))
+                              .stream().min(Comparator.comparingDouble(o::distanceToSqr)).ifPresent(this::command);
+                  }
+                  if (dist < 16 && --giftTimer <= 0) {
+                      Pet.gift(o, this);
+                      giftTimer = 3600 + random.nextInt(4800);
+                  }
+              }
+
+              public void teleportNear(ServerPlayer o) {
+                  ServerLevel to = o.serverLevel();
+                  Vec3 spot = o.position();
+                  Vec3 back = o.position().subtract(Vec3.directionFromRotation(0, o.getYRot()).scale(2.5));
+                  for (int dy = 2; dy >= -3; dy--) {
+                      BlockPos pos = BlockPos.containing(back.x, o.getY() + dy, back.z);
+                      if (freeSpot(to, pos)) {
+                          spot = Vec3.atBottomCenterOf(pos);
+                          break;
+                      }
+                  }
+                  getNavigation().stop();
+                  if (to == level()) {
+                      teleportTo(spot.x, spot.y, spot.z);
+                      burst(to, ParticleTypes.PORTAL, spot.add(0, 1, 0), 40, 0.4);
+                  } else {
+                      teleportTo(to, spot.x, spot.y, spot.z, Set.of(), o.getYRot(), 0F);
+                  }
+              }
+
+              // ------------------------------------------------------------ calarit
+
+              private void rideEffects(ServerLevel level, ServerPlayer rider) {
+                  rider.resetFallDistance();
+                  if (tickCount % 40 == 0) {
+                      rider.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0, false, false));
+                      rider.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 100, 0, false, false));
+                  }
+                  Vec3 tail = position().subtract(Vec3.directionFromRotation(0, getYRot()).scale(2.2)).add(0, 1.2, 0);
+                  burst(level, ParticleTypes.END_ROD, tail, 1, 0.15);
+                  float hue = (tickCount % 60) / 60F;
+                  int rgb = Mth.hsvToRgb(hue, 0.8F, 1F);
+                  burst(level, new DustParticleOptions(new Vector3f((rgb >> 16 & 255) / 255F, (rgb >> 8 & 255) / 255F, (rgb & 255) / 255F), 1.5F),
+                          tail, 3, 0.3);
+                  if (!onGround() && tickCount % 16 == 0) sound(SoundEvents.ENDER_DRAGON_FLAP, 0.8F, 1.3F);
+              }
+
+              @Override
+              @Nullable
+              public LivingEntity getControllingPassenger() {
+                  if (isGuardian() && !isActive() && getFirstPassenger() instanceof Player p && isOwner(p)) return p;
+                  return null;
+              }
+
+              @Override
+              protected void tickRidden(Player player, Vec3 input) {
+                  super.tickRidden(player, input);
+                  setRot(player.getYRot(), player.getXRot() * 0.4F);
+                  yRotO = yBodyRot = yHeadRot = getYRot();
+              }
+
+              @Override
+              protected Vec3 getRiddenInput(Player player, Vec3 input) {
+                  return new Vec3(player.xxa, 0, player.zza);
+              }
+
               @Override
               public void travel(Vec3 input) {
                   if (isActive()) {
                       setDeltaMovement(Vec3.ZERO);
-                  } else {
-                      super.travel(input);
+                      return;
                   }
+                  if (getControllingPassenger() instanceof Player p) {
+                      fly(p, input);
+                      return;
+                  }
+                  super.travel(input);
+              }
+
+              /** Zbor: mergi incotro te uiti, Space urca, X coboara, Ctrl = turbo. */
+              private void fly(Player rider, Vec3 input) {
+                  Vec3 look = rider.getLookAngle();
+                  Vec3 left = new Vec3(look.z, 0, -look.x).normalize();
+                  double speed = Controls.boost ? 1.4 : 0.6;
+                  Vec3 wanted = look.scale(input.z).add(left.scale(input.x * 0.7)).scale(speed);
+                  if (Controls.up) wanted = wanted.add(0, 0.5, 0);
+                  if (Controls.down) wanted = wanted.add(0, -0.5, 0);
+                  Vec3 now = getDeltaMovement().lerp(wanted, 0.2);
+                  setDeltaMovement(now);
+                  move(MoverType.SELF, now);
+                  calculateEntityAnimation(false);
               }
 
               @Override
               protected void positionRider(Entity passenger, Entity.MoveFunction move) {
                   if (!hasPassenger(passenger)) return;
-                  Vec3 c = victimCenter();
-                  move.accept(passenger, c.x, c.y - Choreo.HALF, c.z);
+                  if (isActive()) {
+                      Vec3 c = victimCenter();
+                      move.accept(passenger, c.x, c.y - passenger.getBbHeight() / 2F, c.z);
+                  } else {
+                      move.accept(passenger, getX(), getY() + 1.85, getZ());
+                  }
               }
 
               @Override
-              public boolean shouldRiderSit() { return false; }
+              protected void removePassenger(Entity passenger) {
+                  super.removePassenger(passenger);
+                  if (!level().isClientSide && isGuardian() && passenger instanceof ServerPlayer p && !onGround()) {
+                      p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0));
+                  }
+              }
 
               @Override
-              public LivingEntity getControllingPassenger() { return null; }
+              public boolean shouldRiderSit() { return !isActive(); }
+
+              @Override
+              public EntityDimensions getDimensions(Pose pose) {
+                  return isGuardian() ? EntityDimensions.scalable(2.0F, 2.3F) : super.getDimensions(pose);
+              }
+
+              @Override
+              public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
 
               @Override
               public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(6); }
 
               @Override
-              public boolean isPushable() { return !isActive(); }
+              public boolean isPushable() { return !isActive() && !isVehicle(); }
 
               @Override
               public boolean removeWhenFarAway(double distance) { return false; }
           }
           EOF
 
-          cat > $J/VillageData.java <<'EOF'
+          cat > $J/Pet.java <<'EOF'
           package com.horror.monstervillager;
 
-          import net.minecraft.nbt.CompoundTag;
-          import net.minecraft.server.level.ServerLevel;
-          import net.minecraft.world.level.saveddata.SavedData;
-
-          import java.util.HashSet;
-          import java.util.Set;
-
-          public class VillageData extends SavedData {
-              public final Set<Long> villages = new HashSet<>();
-
-              public static VillageData get(ServerLevel level) {
-                  return level.getDataStorage().computeIfAbsent(VillageData::load, VillageData::new, "monstervillager_villages");
-              }
-
-              private static VillageData load(CompoundTag tag) {
-                  VillageData d = new VillageData();
-                  for (long v : tag.getLongArray("villages")) d.villages.add(v);
-                  return d;
-              }
-
-              @Override
-              public CompoundTag save(CompoundTag tag) {
-                  tag.putLongArray("villages", villages.stream().mapToLong(Long::longValue).toArray());
-                  return tag;
-              }
-          }
-          EOF
-
-          cat > $J/CommonEvents.java <<'EOF'
-          package com.horror.monstervillager;
-
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.advancements.Advancement;
+          import net.minecraft.commands.CommandSource;
+          import net.minecraft.commands.CommandSourceStack;
+          import net.minecraft.core.particles.ParticleTypes;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.network.chat.MutableComponent;
+          import net.minecraft.resources.ResourceLocation;
           import net.minecraft.server.level.ServerLevel;
           import net.minecraft.server.level.ServerPlayer;
-          import net.minecraft.tags.DamageTypeTags;
-          import net.minecraft.tags.StructureTags;
+          import net.minecraft.sounds.SoundEvents;
+          import net.minecraft.world.entity.Entity;
           import net.minecraft.world.entity.LivingEntity;
-          import net.minecraft.world.entity.npc.Villager;
-          import net.minecraft.world.level.levelgen.structure.StructureStart;
-          import net.minecraftforge.event.TickEvent;
-          import net.minecraftforge.event.entity.EntityMountEvent;
-          import net.minecraftforge.event.entity.living.LivingAttackEvent;
-          import net.minecraftforge.event.entity.player.PlayerEvent;
-          import net.minecraftforge.eventbus.api.SubscribeEvent;
-          import net.minecraftforge.fml.common.Mod;
+          import net.minecraft.world.entity.item.ItemEntity;
+          import net.minecraft.world.entity.monster.Enemy;
+          import net.minecraft.world.item.Item;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraft.world.item.Items;
+          import net.minecraft.world.phys.Vec3;
 
-          @Mod.EventBusSubscriber(modid = MonsterMod.ID)
-          public class CommonEvents {
+          import javax.annotation.Nullable;
+          import java.util.ArrayList;
+          import java.util.List;
+          import java.util.UUID;
 
-              /** Fiecare sat generat primeste un impostor. */
-              @SubscribeEvent
-              public static void levelTick(TickEvent.LevelTickEvent e) {
-                  if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level)) return;
-                  if (level.getGameTime() % 60 != 0) return;
-                  for (ServerPlayer p : level.players()) {
-                      for (Villager v : level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(80, 40, 80))) {
-                          StructureStart start = level.structureManager().getStructureWithPieceAt(v.blockPosition(), StructureTags.VILLAGE);
-                          if (!start.isValid()) continue;
-                          VillageData data = VillageData.get(level);
-                          long key = start.getChunkPos().toLong();
-                          if (data.villages.contains(key)) continue;
-                          StalkerEntity s = MonsterMod.STALKER.get().create(level);
-                          if (s == null) continue;
-                          s.moveTo(v.getX(), v.getY(), v.getZ(), v.getYRot(), 0F);
-                          if (level.addFreshEntity(s)) {
-                              data.villages.add(key);
-                              data.setDirty();
-                          }
+          /** Tot ce face serverul pentru prietenul tau: GUI, comenzi, cadouri. */
+          public final class Pet {
+              private static final Item[] RARE = {
+                      Items.ELYTRA, Items.DRAGON_EGG, Items.NETHER_STAR, Items.ENCHANTED_GOLDEN_APPLE, Items.TOTEM_OF_UNDYING,
+                      Items.NETHERITE_BLOCK, Items.BEACON, Items.CONDUIT, Items.TRIDENT, Items.DRAGON_HEAD, Items.HEART_OF_THE_SEA,
+                      Items.MUSIC_DISC_PIGSTEP, Items.MUSIC_DISC_OTHERSIDE, Items.COMMAND_BLOCK, Items.CHAIN_COMMAND_BLOCK,
+                      Items.REPEATING_COMMAND_BLOCK, Items.COMMAND_BLOCK_MINECART, Items.BARRIER, Items.BEDROCK, Items.DEBUG_STICK,
+                      Items.SPAWNER, Items.END_PORTAL_FRAME, Items.STRUCTURE_BLOCK, Items.STRUCTURE_VOID, Items.JIGSAW,
+                      Items.LIGHT, Items.REINFORCED_DEEPSLATE, Items.PETRIFIED_OAK_SLAB, Items.KNOWLEDGE_BOOK
+              };
+
+              private static Component prefix() {
+                  return Component.literal("[Monstru] ").withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD);
+              }
+
+              /** Raspunsul apare in chat si in jurnalul din GUI. */
+              public static void tell(ServerPlayer p, Component text) {
+                  Net.send(p, new Net.LogMsg(text));
+                  p.sendSystemMessage(Component.empty().append(prefix()).append(text));
+              }
+
+              private static void tell(ServerPlayer p, String text) {
+                  tell(p, Component.literal(text));
+              }
+
+              public static void award(ServerPlayer p, String name) {
+                  Advancement a = p.server.getAdvancements().getAdvancement(new ResourceLocation(MonsterMod.ID, name));
+                  if (a != null) p.getAdvancements().award(a, "done");
+              }
+
+              /** Toti prietenii incarcati ai unui jucator, din toate dimensiunile. */
+              public static List<StalkerEntity> owned(ServerPlayer p) {
+                  List<StalkerEntity> out = new ArrayList<>();
+                  for (ServerLevel level : p.server.getAllLevels()) {
+                      out.addAll(level.getEntities(MonsterMod.STALKER.get(), s -> s.isAlive() && s.isOwner(p)));
+                  }
+                  return out;
+              }
+
+              @Nullable
+              public static StalkerEntity nearest(ServerPlayer p) {
+                  StalkerEntity best = null;
+                  double bestDistance = Double.MAX_VALUE;
+                  for (StalkerEntity s : owned(p)) {
+                      double d = s.level() == p.level() ? s.distanceToSqr(p) : 1.0E12;
+                      if (d < bestDistance) {
+                          best = s;
+                          bestDistance = d;
                       }
                   }
+                  return best;
               }
 
-              @SubscribeEvent
-              public static void mount(EntityMountEvent e) {
-                  if (e.getLevel().isClientSide || !e.isDismounting()) return;
-                  if (e.getEntityBeingMounted() instanceof StalkerEntity s && e.getEntityMounting() instanceof LivingEntity rider
-                          && s.isActive() && !s.releasing && s.isAlive() && !s.isRemoved()
-                          && rider.isAlive() && !rider.isRemoved()) {
-                      e.setCanceled(true);
+              public static void open(ServerPlayer p, StalkerEntity s) {
+                  String info = s.level() == p.level()
+                          ? "La " + (int) s.distanceTo(p) + " blocuri de tine"
+                          : "In alta dimensiune";
+                  Net.send(p, new Net.OpenMsg(s.getUUID(), s.mode(), s.isGuardian(), s.isActive(), info));
+              }
+
+              public static void handle(ServerPlayer p, Net.ActionMsg m) {
+                  if (m.action() == Net.Action.OPEN) {
+                      StalkerEntity s = nearest(p);
+                      if (s != null) open(p, s);
+                      else p.displayClientMessage(Component.literal("Nu ai inca un prieten monstru (sau e intr-o zona neincarcata).")
+                              .withStyle(ChatFormatting.RED), true);
+                      return;
+                  }
+                  // verificare pe server: doar stapanul poate da ordine
+                  StalkerEntity s = null;
+                  for (StalkerEntity candidate : owned(p)) {
+                      if (candidate.getUUID().equals(m.monster())) s = candidate;
+                  }
+                  if (s == null || !p.isAlive()) return;
+                  run(p, s, m.action(), m.arg(), m.target());
+              }
+
+              private static void run(ServerPlayer p, StalkerEntity s, Net.Action action, String arg, int target) {
+                  switch (action) {
+                      case COMMAND -> execute(p, s, arg);
+                      case MODE -> {
+                          int mode = arg.equals("1") ? StalkerEntity.STAY : arg.equals("2") ? StalkerEntity.GUARD : StalkerEntity.FOLLOW;
+                          s.setMode(mode);
+                          tell(p, mode == StalkerEntity.STAY ? "Stau aici." : mode == StalkerEntity.GUARD ? "Te pazesc. Nimeni nu se apropie." : "Te urmez.");
+                      }
+                      case TRANSFORM -> {
+                          if (s.isActive()) tell(p, "Acum sunt ocupat.");
+                          else s.setGuardian(!s.isGuardian());
+                      }
+                      case CALL -> {
+                          if (s.isActive()) s.stopAll();
+                          if (s.isVehicle()) return;
+                          s.teleportNear(p);
+                          tell(p, "Am venit.");
+                      }
+                      case GIFT -> {
+                          long now = p.level().getGameTime();
+                          long wait = s.getPersistentData().getLong("mv_gift") - now;
+                          if (s.level() != p.level() || s.distanceTo(p) > 24) tell(p, "Cheama-ma mai aproape intai.");
+                          else if (wait > 0 && wait <= 1200) tell(p, "Caut ceva rar... mai stai " + (wait / 20 + 1) + " secunde.");
+                          else {
+                              s.getPersistentData().putLong("mv_gift", now + 1200);
+                              gift(p, s);
+                          }
+                      }
+                      case RELEASE -> {
+                          s.untame();
+                          ItemStack back = new ItemStack(MonsterMod.CURSED.get());
+                          if (!p.getInventory().add(back)) p.drop(back, false);
+                          tell(p, "Nu mai am stapan... Acum ma poate imblanzi altcineva.");
+                      }
+                      case STOP -> {
+                          s.stopAll();
+                          tell(p, "M-am oprit.");
+                      }
+                      case KILL -> {
+                          Entity e = ((ServerLevel) s.level()).getEntity(target);
+                          if (e instanceof LivingEntity living && s.command(living)) {
+                              tell(p, Component.literal("Il iau pe ").append(living.getDisplayName()));
+                          } else {
+                              tell(p, "Nu pot ajunge la tinta asta.");
+                          }
+                      }
+                      case KILL_HOSTILES -> {
+                          int count = 0;
+                          for (LivingEntity e : s.level().getEntitiesOfClass(LivingEntity.class, s.getBoundingBox().inflate(32, 12, 32),
+                                  e -> e instanceof Enemy && StalkerEntity.validTarget(s, e))) {
+                              if (s.command(e)) count++;
+                          }
+                          tell(p, count == 0 ? "Nu vad niciun monstru in jur." : "Vanatoare! " + count + " tinte.");
+                      }
+                      default -> { }
                   }
               }
 
-              @SubscribeEvent
-              public static void attack(LivingAttackEvent e) {
-                  if (e.getEntity().getVehicle() instanceof StalkerEntity
-                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                      e.setCanceled(true);
+              /** Ruleaza orice comanda Minecraft, cu acces complet (nivel 4). @s = stapanul. */
+              public static void execute(ServerPlayer p, StalkerEntity s, String raw) {
+                  String command = raw.trim();
+                  while (command.startsWith("/")) command = command.substring(1);
+                  if (command.isEmpty()) return;
+                  CommandSource output = new CommandSource() {
+                      @Override
+                      public void sendSystemMessage(Component text) { tell(p, text); }
+
+                      @Override
+                      public boolean acceptsSuccess() { return true; }
+
+                      @Override
+                      public boolean acceptsFailure() { return true; }
+
+                      @Override
+                      public boolean shouldInformAdmins() { return false; }
+                  };
+                  MutableComponent name = Component.literal("Monstrul");
+                  CommandSourceStack source = new CommandSourceStack(output, p.position(), p.getRotationVector(), p.serverLevel(),
+                          4, "Monstrul", name, p.server, p);
+                  Net.send(p, new Net.LogMsg(Component.literal("> /" + command).withStyle(ChatFormatting.GRAY)));
+                  if (s.level() instanceof ServerLevel level) {
+                      level.sendParticles(ParticleTypes.ENCHANT, s.getX(), s.getY() + 2.2, s.getZ(), 40, 0.5, 0.4, 0.5, 0.2);
+                      s.sound(SoundEvents.EVOKER_CAST_SPELL, 1F, 1.2F);
+                  }
+                  p.server.getCommands().performPrefixedCommand(source, command);
+              }
+
+              /** Arunca spre stapan un obiect foarte rar. */
+              public static void gift(ServerPlayer p, StalkerEntity s) {
+                  if (!(s.level() instanceof ServerLevel level)) return;
+                  ItemStack stack = new ItemStack(RARE[p.getRandom().nextInt(RARE.length)]);
+                  Vec3 from = s.position().add(0, 1.4, 0);
+                  Vec3 to = p.position().subtract(s.position()).normalize().scale(0.25);
+                  ItemEntity item = new ItemEntity(level, from.x, from.y, from.z, stack, to.x, 0.25, to.z);
+                  item.setTarget(p.getUUID());
+                  item.setGlowingTag(true);
+                  item.setUnlimitedLifetime();
+                  level.addFreshEntity(item);
+                  level.sendParticles(ParticleTypes.HAPPY_VILLAGER, from.x, from.y + 0.5, from.z, 30, 0.5, 0.5, 0.5, 0.1);
+                  s.sound(SoundEvents.VILLAGER_YES, 1.5F, 0.8F);
+                  s.sound(SoundEvents.PLAYER_LEVELUP, 1F, 1.4F);
+                  tell(p, Component.literal("Ti-am adus ceva: ").append(stack.getDisplayName()));
+              }
+
+              /** Ordine din chat: mesajele care incep cu "!". */
+              public static void chat(ServerPlayer p, StalkerEntity s, String text) {
+                  String[] parts = text.trim().split("\\s+", 2);
+                  switch (parts[0].toLowerCase()) {
+                      case "vino" -> run(p, s, Net.Action.CALL, "", 0);
+                      case "urmeaza" -> run(p, s, Net.Action.MODE, "0", 0);
+                      case "stai" -> run(p, s, Net.Action.MODE, "1", 0);
+                      case "pazeste" -> run(p, s, Net.Action.MODE, "2", 0);
+                      case "transforma" -> run(p, s, Net.Action.TRANSFORM, "", 0);
+                      case "cadou" -> run(p, s, Net.Action.GIFT, "", 0);
+                      case "stop" -> {
+                          if (parts.length == 1) run(p, s, Net.Action.STOP, "", 0);
+                          else execute(p, s, text);
+                      }
+                      case "omoara" -> {
+                          if (parts.length < 2) {
+                              run(p, s, Net.Action.KILL_HOSTILES, "", 0);
+                              return;
+                          }
+                          String wanted = parts[1].toLowerCase();
+                          LivingEntity found = s.level().getEntitiesOfClass(LivingEntity.class, s.getBoundingBox().inflate(48, 24, 48),
+                                          e -> StalkerEntity.validTarget(s, e)
+                                                  && (e.getName().getString().equalsIgnoreCase(wanted)
+                                                  || e.getType().builtInRegistryHolder().key().location().getPath().equals(wanted)))
+                                  .stream().min((a, b) -> Double.compare(a.distanceToSqr(s), b.distanceToSqr(s))).orElse(null);
+                          if (found == null) tell(p, "Nu gasesc \"" + parts[1] + "\" in apropiere.");
+                          else run(p, s, Net.Action.KILL, "", found.getId());
+                      }
+                      default -> execute(p, s, text);
                   }
               }
 
-              @SubscribeEvent
-              public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
-                  if (e.getEntity().getVehicle() instanceof StalkerEntity s) s.abort();
-              }
+              public static UUID none() { return new UUID(0L, 0L); }
           }
           EOF
 
-      - name: Cod Java - model, animatii, camera
+      - name: Cod Java - model si animatii
         run: |
           cd mod
           J=src/main/java/com/horror/monstervillager/client
@@ -997,15 +2048,19 @@ jobs:
               public static final float SCALE = 1.15F;
               private static final float ARM = 27F;
 
-              private final ModelPart root, human, monster;
-              private final ModelPart vHead, vArms, vRight, vLeft;
+              private final ModelPart root, human, monster, guardian;
+              private final ModelPart vHead, vArms, vRight, vLeft, smile, nose;
               private final ModelPart torso, head, jaw, armR, armL, foreR, foreL, fistR, fistL, legR, legL, shinR, shinL;
+              private final ModelPart gNeck, gHead, gJaw, halo, tail1, tail2, tail3, wingR, wingL, tipR, tipL, gFR, gFL, gBR, gBL;
 
               public StalkerModel(ModelPart root) {
                   this.root = root;
                   human = root.getChild("human");
                   monster = root.getChild("monster");
+                  guardian = root.getChild("guardian");
                   vHead = human.getChild("head");
+                  smile = vHead.getChild("smile");
+                  nose = vHead.getChild("nose");
                   vArms = human.getChild("arms");
                   vRight = human.getChild("legR");
                   vLeft = human.getChild("legL");
@@ -1022,6 +2077,21 @@ jobs:
                   legL = monster.getChild("legL");
                   shinR = legR.getChild("shin");
                   shinL = legL.getChild("shin");
+                  gNeck = guardian.getChild("neck");
+                  gHead = gNeck.getChild("head");
+                  gJaw = gHead.getChild("jaw");
+                  halo = gHead.getChild("halo");
+                  tail1 = guardian.getChild("tail1");
+                  tail2 = tail1.getChild("tail2");
+                  tail3 = tail2.getChild("tail3");
+                  wingR = guardian.getChild("wingR");
+                  wingL = guardian.getChild("wingL");
+                  tipR = wingR.getChild("tip");
+                  tipL = wingL.getChild("tip");
+                  gFR = guardian.getChild("legFR");
+                  gFL = guardian.getChild("legFL");
+                  gBR = guardian.getChild("legBR");
+                  gBL = guardian.getChild("legBL");
               }
 
               private static CubeListBuilder cube(int u, int v, float x, float y, float z, int w, int h, int d) {
@@ -1035,6 +2105,11 @@ jobs:
                   PartDefinition h = r.addOrReplaceChild("human", CubeListBuilder.create(), PartPose.ZERO);
                   PartDefinition vh = h.addOrReplaceChild("head", cube(0, 0, -4, -10, -4, 8, 10, 8), PartPose.ZERO);
                   vh.addOrReplaceChild("nose", cube(32, 0, -1, -3, -6, 2, 4, 2), PartPose.ZERO);
+                  PartDefinition sm = vh.addOrReplaceChild("smile", cube(0, 100, -3, -1.8F, -4.4F, 6, 1, 1), PartPose.ZERO);
+                  sm.addOrReplaceChild("cr", cube(0, 100, -4, -2.8F, -4.4F, 1, 1, 1), PartPose.ZERO);
+                  sm.addOrReplaceChild("cl", cube(0, 100, 3, -2.8F, -4.4F, 1, 1, 1), PartPose.ZERO);
+                  sm.addOrReplaceChild("br", cube(0, 108, -4, -4.3F, -4.2F, 1, 1, 1), PartPose.ZERO);
+                  sm.addOrReplaceChild("bl", cube(0, 108, 3, -4.3F, -4.2F, 1, 1, 1), PartPose.ZERO);
                   h.addOrReplaceChild("body", cube(0, 20, -4, 0, -3, 8, 12, 6), PartPose.ZERO);
                   h.addOrReplaceChild("robe", CubeListBuilder.create().texOffs(30, 20)
                           .addBox(-4.5F, 0, -3.5F, 9, 18, 7, new CubeDeformation(0.05F)), PartPose.ZERO);
@@ -1064,7 +2139,66 @@ jobs:
                   arm(m, "armL", 7);
                   leg(m, "legR", -3);
                   leg(m, "legL", 3);
+
+                  guardian(r.addOrReplaceChild("guardian", CubeListBuilder.create(), PartPose.ZERO));
                   return LayerDefinition.create(mesh, 128, 128);
+              }
+
+              /** Gardianul Celest: dragon cu aripi, coarne, aureola si sa. */
+              private static void guardian(PartDefinition g) {
+                  g.addOrReplaceChild("body", cube(0, 0, -7, 1, -12, 14, 11, 24), PartPose.ZERO);
+                  g.addOrReplaceChild("saddle", cube(80, 74, -5, -1, -6, 10, 2, 9), PartPose.ZERO);
+                  for (int i = 0; i < 3; i++) {
+                      g.addOrReplaceChild("crystal" + i, cube(74, 54, -1, -5, -1, 2, 6, 2),
+                              PartPose.offsetAndRotation(0, 1, i == 0 ? -10 : 1 + i * 4, -0.45F, 0, 0));
+                  }
+                  PartDefinition neck = g.addOrReplaceChild("neck", cube(76, 0, -3, -3, -10, 6, 6, 10),
+                          PartPose.offsetAndRotation(0, 3, -11, -0.6F, 0, 0));
+                  PartDefinition head = neck.addOrReplaceChild("head", cube(76, 16, -5, -5, -9, 10, 8, 10),
+                          PartPose.offsetAndRotation(0, 0, -9, 0.6F, 0, 0));
+                  head.addOrReplaceChild("snout", cube(0, 36, -3, -2, -16, 6, 4, 8), PartPose.ZERO);
+                  head.addOrReplaceChild("jaw", cube(28, 36, -3, 0, -9, 6, 2, 8), PartPose.offset(0, 2, -7));
+                  head.addOrReplaceChild("hornR", cube(56, 36, -1, -1, 0, 2, 2, 10),
+                          PartPose.offsetAndRotation(-3.5F, -4, -1, 0.5F, -0.3F, 0));
+                  head.addOrReplaceChild("hornL", cube(56, 36, -1, -1, 0, 2, 2, 10),
+                          PartPose.offsetAndRotation(3.5F, -4, -1, 0.5F, 0.3F, 0));
+                  PartDefinition halo = head.addOrReplaceChild("halo", CubeListBuilder.create(), PartPose.offset(0, -10, -3));
+                  halo.addOrReplaceChild("front", cube(80, 62, -5, 0, -6, 10, 1, 1), PartPose.ZERO);
+                  halo.addOrReplaceChild("back", cube(80, 62, -5, 0, 5, 10, 1, 1), PartPose.ZERO);
+                  halo.addOrReplaceChild("right", cube(104, 62, -6, 0, -5, 1, 1, 10), PartPose.ZERO);
+                  halo.addOrReplaceChild("left", cube(104, 62, 5, 0, -5, 1, 1, 10), PartPose.ZERO);
+
+                  paw(g, "legFR", -6, -8);
+                  paw(g, "legFL", 6, -8);
+                  paw(g, "legBR", -6, 8);
+                  paw(g, "legBL", 6, 8);
+
+                  PartDefinition t1 = g.addOrReplaceChild("tail1", cube(0, 50, -4, -3, 0, 8, 7, 12), PartPose.offset(0, 4, 11));
+                  PartDefinition t2 = t1.addOrReplaceChild("tail2", cube(40, 50, -2.5F, -2.5F, 0, 5, 5, 12), PartPose.offset(0, 0, 11));
+                  PartDefinition t3 = t2.addOrReplaceChild("tail3", cube(0, 70, -1.5F, -1.5F, 0, 3, 3, 12), PartPose.offset(0, 0, 11));
+                  t3.addOrReplaceChild("tip", cube(30, 72, -4.5F, -0.5F, 0, 9, 1, 8), PartPose.offset(0, 0, 10));
+                  t1.addOrReplaceChild("c", cube(74, 54, -1, -5, -1, 2, 6, 2), PartPose.offsetAndRotation(0, -2, 5, -0.5F, 0, 0));
+                  t2.addOrReplaceChild("c", cube(74, 54, -1, -5, -1, 2, 6, 2), PartPose.offsetAndRotation(0, -1, 5, -0.5F, 0, 0));
+
+                  PartDefinition wr = g.addOrReplaceChild("wingR",
+                          cube(80, 56, -22, -1, -1, 22, 2, 2).texOffs(0, 88).addBox(-21, 0, 0, 20, 1, 20),
+                          PartPose.offset(-7, 3, -5));
+                  wr.addOrReplaceChild("tip",
+                          cube(80, 56, -22, -1, -1, 22, 2, 2).texOffs(0, 110).addBox(-22, 0, 0, 22, 1, 16),
+                          PartPose.offset(-21, 0, 0));
+                  PartDefinition wl = g.addOrReplaceChild("wingL",
+                          CubeListBuilder.create().mirror().texOffs(80, 56).addBox(0, -1, -1, 22, 2, 2)
+                                  .texOffs(0, 88).addBox(1, 0, 0, 20, 1, 20),
+                          PartPose.offset(7, 3, -5));
+                  wl.addOrReplaceChild("tip",
+                          CubeListBuilder.create().mirror().texOffs(80, 56).addBox(0, -1, -1, 22, 2, 2)
+                                  .texOffs(0, 110).addBox(0, 0, 0, 22, 1, 16),
+                          PartPose.offset(21, 0, 0));
+              }
+
+              private static void paw(PartDefinition g, String name, float x, float z) {
+                  g.addOrReplaceChild(name, cube(80, 36, -2.5F, 0, -2.5F, 5, 11, 5).texOffs(100, 36).addBox(-3, 11, -4.5F, 6, 3, 7),
+                          PartPose.offset(x, 10, z));
               }
 
               private static void arm(PartDefinition m, String name, float x) {
@@ -1118,6 +2252,51 @@ jobs:
                   fist.yScale = size / Math.max(0.3F, arm.yScale);
               }
 
+              private void fly(StalkerEntity e, float limb, float amount, float age, float headYaw, float headPitch) {
+                  boolean air = !e.onGround();
+                  boolean smiling = e.isSmiling();
+                  float beat = age * (air ? 0.32F : 0.08F);
+                  if (air) {
+                      wingR.zRot = 0.15F + Mth.sin(beat) * 0.65F;
+                      tipR.zRot = Mth.sin(beat - 1F) * 0.55F;
+                      wingR.yRot = 0.1F;
+                      tipR.yRot = 0.15F;
+                  } else {
+                      wingR.zRot = 0.55F + Mth.sin(beat) * 0.1F;
+                      tipR.zRot = -0.25F;
+                      wingR.yRot = 0.55F;
+                      tipR.yRot = 0.9F;
+                  }
+                  wingL.zRot = -wingR.zRot;
+                  tipL.zRot = -tipR.zRot;
+                  wingL.yRot = -wingR.yRot;
+                  tipL.yRot = -tipR.yRot;
+
+                  float sway = Mth.sin(age * (smiling ? 0.3F : 0.1F));
+                  tail1.yRot = sway * 0.2F;
+                  tail2.yRot = Mth.sin(age * 0.1F - 0.8F) * 0.3F;
+                  tail3.yRot = Mth.sin(age * 0.1F - 1.6F) * 0.4F;
+                  tail1.xRot = -0.15F;
+                  tail3.xRot = 0.25F;
+
+                  gHead.yRot = Mth.clamp(headYaw, -45F, 45F) * Mth.DEG_TO_RAD;
+                  gHead.xRot += Mth.clamp(headPitch, -30F, 30F) * Mth.DEG_TO_RAD;
+                  gHead.zRot = smiling ? Mth.sin(age * 0.15F) * 0.2F : 0F;
+                  gJaw.xRot = smiling ? 0.35F + Mth.sin(age * 0.4F) * 0.1F : 0.08F;
+                  halo.yRot = age * 0.08F;
+                  halo.y += Mth.sin(age * 0.12F);
+
+                  if (air) {
+                      gFR.xRot = gFL.xRot = 0.7F;
+                      gBR.xRot = gBL.xRot = 0.9F;
+                  } else {
+                      float step = Mth.cos(limb * 0.6F) * amount * 0.8F;
+                      gFR.xRot = gBL.xRot = step;
+                      gFL.xRot = gBR.xRot = -step;
+                  }
+                  gNeck.xRot += Mth.sin(age * 0.09F) * 0.06F;
+              }
+
               @Override
               public void setupAnim(StalkerEntity e, float limb, float amount, float age, float headYaw, float headPitch) {
                   root.getAllParts().forEach(ModelPart::resetPose);
@@ -1127,6 +2306,14 @@ jobs:
                   torso.xScale = 1F;
                   vHead.yScale = 1F;
                   fistR.visible = fistL.visible = false;
+                  smile.visible = false;
+                  guardian.visible = e.isGuardian();
+                  if (e.isGuardian()) {
+                      human.visible = false;
+                      monster.visible = false;
+                      fly(e, limb, amount, age, headYaw, headPitch);
+                      return;
+                  }
                   Choreo.Phase phase = e.phase();
                   float t = e.animTime(age - e.tickCount);
                   boolean transforming = phase == Choreo.Phase.TRANSFORM;
@@ -1137,11 +2324,21 @@ jobs:
                   if (!showMonster) {
                       vHead.yRot = headYaw * Mth.DEG_TO_RAD;
                       vHead.xRot = headPitch * Mth.DEG_TO_RAD;
+                      vRight.xRot = Mth.cos(limb * 0.66F) * amount;
+                      vLeft.xRot = Mth.cos(limb * 0.66F + Mth.PI) * amount;
+                      if (e.isSmiling() && !transforming) {
+                          // zambet larg, cap inclinat, saltaret de bucurie
+                          smile.visible = true;
+                          nose.y -= 1.2F;
+                          vHead.zRot = Mth.sin(age * 0.12F) * 0.18F;
+                          vArms.xRot = -0.75F + Mth.sin(age * 0.35F) * 0.12F;
+                          human.y = -Math.abs(Mth.sin(age * 0.18F)) * 0.8F;
+                          return;
+                      }
+                      if (e.isTamed() && !transforming) return;
                       vHead.zRot = 0.22F;
                       float cycle = (age + e.getId() * 13) % 90F;
                       if (cycle < 7F) vHead.zRot += Mth.sin(cycle * 2.6F) * 0.7F;
-                      vRight.xRot = Mth.cos(limb * 0.66F) * amount;
-                      vLeft.xRot = Mth.cos(limb * 0.66F + Mth.PI) * amount;
                       if (transforming) {
                           float k = t / Choreo.APPEAR;
                           vHead.zRot += Mth.sin(t * 2.9F) * k * 1.1F;
@@ -1303,69 +2500,74 @@ jobs:
           import com.horror.monstervillager.MonsterMod;
           import com.horror.monstervillager.StalkerEntity;
           import com.mojang.blaze3d.vertex.PoseStack;
+          import com.mojang.blaze3d.vertex.VertexConsumer;
+          import com.mojang.math.Axis;
+          import net.minecraft.client.renderer.MultiBufferSource;
           import net.minecraft.client.renderer.RenderType;
           import net.minecraft.client.renderer.entity.EntityRendererProvider;
           import net.minecraft.client.renderer.entity.MobRenderer;
-          import net.minecraft.client.renderer.entity.layers.EyesLayer;
+          import net.minecraft.client.renderer.entity.layers.RenderLayer;
+          import net.minecraft.client.renderer.texture.OverlayTexture;
           import net.minecraft.resources.ResourceLocation;
           import net.minecraft.util.Mth;
 
           public class StalkerRenderer extends MobRenderer<StalkerEntity, StalkerModel> {
-              private static final ResourceLocation TEXTURE =
-                      new ResourceLocation(MonsterMod.ID, "textures/entity/monster_villager.png");
-              private static final RenderType EYES = RenderType.eyes(
-                      new ResourceLocation(MonsterMod.ID, "textures/entity/monster_villager_eyes.png"));
+              public static final float GUARDIAN_SCALE = 1.6F;
+
+              private static ResourceLocation texture(String name) {
+                  return new ResourceLocation(MonsterMod.ID, "textures/entity/" + name + ".png");
+              }
+
+              private static final ResourceLocation TEXTURE = texture("monster_villager");
+              private static final ResourceLocation GUARDIAN = texture("guardian");
+              private static final RenderType EYES = RenderType.eyes(texture("monster_villager_eyes"));
+              private static final RenderType GUARDIAN_EYES = RenderType.eyes(texture("guardian_eyes"));
 
               public StalkerRenderer(EntityRendererProvider.Context ctx) {
                   super(ctx, new StalkerModel(ctx.bakeLayer(ClientSetup.LAYER)), 0.6F);
-                  addLayer(new EyesLayer<StalkerEntity, StalkerModel>(this) {
+                  addLayer(new RenderLayer<StalkerEntity, StalkerModel>(this) {
                       @Override
-                      public RenderType renderType() { return EYES; }
+                      public void render(PoseStack pose, MultiBufferSource buffers, int light, StalkerEntity e, float limb, float amount,
+                                         float partial, float age, float headYaw, float headPitch) {
+                          VertexConsumer buffer = buffers.getBuffer(e.isGuardian() ? GUARDIAN_EYES : EYES);
+                          getParentModel().renderToBuffer(pose, buffer, 15728640, OverlayTexture.NO_OVERLAY, 1F, 1F, 1F, 1F);
+                      }
                   });
+              }
+
+              /** 0..1: cat de departe e transformarea in/din Gardian. */
+              private static float morph(StalkerEntity e, float partial) {
+                  return Mth.clamp((e.morphTicks + partial) / StalkerEntity.MORPH_TICKS, 0F, 1F);
+              }
+
+              @Override
+              protected void setupRotations(StalkerEntity e, PoseStack pose, float age, float yaw, float partial) {
+                  float k = morph(e, partial);
+                  if (k < 1F) {
+                      pose.translate(0, Mth.sin(k * Mth.PI) * 0.8F, 0);
+                      pose.mulPose(Axis.YP.rotationDegrees((1F - k) * (1F - k) * 1080F));
+                  }
+                  super.setupRotations(e, pose, age, yaw, partial);
               }
 
               @Override
               protected void scale(StalkerEntity e, PoseStack pose, float partial) {
                   float s = 0.94F;
-                  if (e.phase() == Choreo.Phase.TRANSFORM) {
-                      float k = Mth.clamp(e.animTime(partial) / Choreo.APPEAR, 0F, 1F);
-                      s = Mth.lerp(k, 0.94F, StalkerModel.SCALE);
+                  float k = morph(e, partial);
+                  if (e.isGuardian()) {
+                      s = GUARDIAN_SCALE;
+                  } else if (e.phase() == Choreo.Phase.TRANSFORM) {
+                      s = Mth.lerp(Mth.clamp(e.animTime(partial) / Choreo.APPEAR, 0F, 1F), 0.94F, StalkerModel.SCALE);
                   } else if (e.isActive()) {
                       s = StalkerModel.SCALE;
                   }
+                  if (k < 1F) s *= 0.3F + 0.7F * k + Mth.sin(k * Mth.PI) * 0.15F;
                   pose.scale(s, s, s);
+                  shadowRadius = e.isGuardian() ? 1.8F : 0.6F;
               }
 
               @Override
-              public ResourceLocation getTextureLocation(StalkerEntity e) { return TEXTURE; }
-          }
-          EOF
-
-          cat > $J/ClientSetup.java <<'EOF'
-          package com.horror.monstervillager.client;
-
-          import com.horror.monstervillager.MonsterMod;
-          import net.minecraft.client.model.geom.ModelLayerLocation;
-          import net.minecraft.resources.ResourceLocation;
-          import net.minecraftforge.api.distmarker.Dist;
-          import net.minecraftforge.client.event.EntityRenderersEvent;
-          import net.minecraftforge.eventbus.api.SubscribeEvent;
-          import net.minecraftforge.fml.common.Mod;
-
-          @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-          public class ClientSetup {
-              public static final ModelLayerLocation LAYER =
-                      new ModelLayerLocation(new ResourceLocation(MonsterMod.ID, "monster_villager"), "main");
-
-              @SubscribeEvent
-              public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e) {
-                  e.registerLayerDefinition(LAYER, StalkerModel::createLayer);
-              }
-
-              @SubscribeEvent
-              public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
-                  e.registerEntityRenderer(MonsterMod.STALKER.get(), StalkerRenderer::new);
-              }
+              public ResourceLocation getTextureLocation(StalkerEntity e) { return e.isGuardian() ? GUARDIAN : TEXTURE; }
           }
           EOF
 
@@ -1383,17 +2585,24 @@ jobs:
           import net.minecraft.client.renderer.RenderType;
           import net.minecraft.client.renderer.texture.OverlayTexture;
           import net.minecraft.util.Mth;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.player.Player;
           import net.minecraft.world.phys.Vec3;
           import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.RenderLivingEvent;
           import net.minecraftforge.client.event.RenderPlayerEvent;
           import net.minecraftforge.eventbus.api.EventPriority;
           import net.minecraftforge.eventbus.api.SubscribeEvent;
           import net.minecraftforge.fml.common.Mod;
           import org.joml.Quaternionf;
 
-          /** Deseneaza jucatorul prins, cu propriile animatii. */
+          /** Deseneaza victima prinsa (jucator sau mob), cu propriile animatii. */
           @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT)
           public class VictimAnimator {
+              /** Viteza zbaterii: 1 = vechea viteza. Mai mic = mai calm. */
+              private static final float SPEED = 0.6F;
+
+              private static boolean pushed;
 
               @SubscribeEvent(priority = EventPriority.LOWEST)
               public static void render(RenderPlayerEvent.Pre e) {
@@ -1408,43 +2617,79 @@ jobs:
                   PlayerModel<AbstractClientPlayer> model = e.getRenderer().getModel();
                   animate(model, phase, t);
 
-                  float[] body = Choreo.victim(phase, t);
-                  // pozitia exacta, lipita de mana creaturii
-                  Vec3 offset = s.toWorld(s.getPosition(partial), Choreo.point(body, 0F))
-                          .subtract(p.getPosition(partial)).subtract(0, Choreo.HALF, 0);
-                  float heading = s.facing() + body[3];
-                  float a = heading * Mth.DEG_TO_RAD;
-
                   PoseStack stack = e.getPoseStack();
                   stack.pushPose();
-                  stack.translate(offset.x, offset.y + Choreo.HALF, offset.z);
+                  float heading = place(stack, s, p, partial, t, 1F);
+                  stack.translate(0, -Choreo.HALF, 0);
+                  stack.mulPose(Axis.YP.rotationDegrees(180F - (heading + 180F)));
+                  if (phase == Choreo.Phase.DRAG) stack.mulPose(Axis.YP.rotationDegrees(Mth.sin(t * 0.2F) * 22F));
+                  stack.scale(-0.9375F, -0.9375F, 0.9375F);
+                  stack.translate(0, -1.501F, 0);
+                  model.renderToBuffer(stack, e.getMultiBufferSource().getBuffer(RenderType.entityTranslucent(p.getSkinTextureLocation())),
+                          e.getPackedLight(), squash(phase, t) > 0.4F ? OverlayTexture.pack(0, 3) : OverlayTexture.NO_OVERLAY, 1F, 1F, 1F, 1F);
+                  stack.popPose();
+              }
+
+              /** Mob-urile folosesc renderul lor, dar mutat, rasturnat si turtit ca jucatorul. */
+              @SubscribeEvent(priority = EventPriority.LOWEST)
+              public static void mobPre(RenderLivingEvent.Pre<?, ?> e) {
+                  LivingEntity mob = e.getEntity();
+                  if (mob instanceof Player || !(mob.getVehicle() instanceof StalkerEntity s) || !s.isActive()) return;
+                  float partial = e.getPartialTick();
+                  float t = s.animTime(partial);
+                  if (s.phase() == Choreo.Phase.PUNCH2 && t >= Choreo.GONE) {
+                      e.setCanceled(true);
+                      return;
+                  }
+                  float height = mob.getBbHeight();
+                  float fit = Math.min(1F, 1.9F / Math.max(height, mob.getBbWidth() * 1.6F));
+                  PoseStack stack = e.getPoseStack();
+                  stack.pushPose();
+                  pushed = true;
+                  float heading = place(stack, s, mob, partial, t, fit);
+                  stack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(t * 1.1F * SPEED) * 7F));
+                  stack.mulPose(Axis.YP.rotationDegrees(Mth.sin(t * 0.8F * SPEED) * 14F));
+                  stack.translate(0, -height / 2F, 0);
+                  float yaw = heading + 180F;
+                  mob.yBodyRot = mob.yBodyRotO = yaw;
+                  mob.yHeadRot = mob.yHeadRotO = yaw + Mth.sin(t * 1.3F * SPEED) * 35F;
+              }
+
+              @SubscribeEvent
+              public static void mobPost(RenderLivingEvent.Post<?, ?> e) {
+                  if (!pushed || e.getEntity() instanceof Player) return;
+                  e.getPoseStack().popPose();
+                  pushed = false;
+              }
+
+              /** Duce originea in centrul victimei, aplica rasturnarea si turtirea. Intoarce directia. */
+              private static float place(PoseStack stack, StalkerEntity s, LivingEntity victim, float partial, float t, float fit) {
+                  Choreo.Phase phase = s.phase();
+                  float[] body = Choreo.victim(phase, t);
+                  // pozitia exacta, lipita de mana creaturii
+                  Vec3 offset = s.toWorld(s.getPosition(partial), Choreo.point(body, 0F)).subtract(victim.getPosition(partial));
+                  float heading = s.facing() + body[3];
+                  float a = heading * Mth.DEG_TO_RAD;
+                  stack.translate(offset.x, offset.y, offset.z);
                   stack.mulPose(new Quaternionf().rotationAxis(body[2] * Mth.DEG_TO_RAD, Mth.cos(a), 0F, Mth.sin(a)));
 
-                  // turtire la impact
-                  float squash = 0F;
-                  if (phase == Choreo.Phase.SLAM) {
-                      squash = Math.max(pulse(t, Choreo.SLAM1), pulse(t, Choreo.SLAM2));
-                  } else if (phase == Choreo.Phase.TRIES) {
-                      squash = Math.max(pulse(t, Choreo.TRY1), Math.max(pulse(t, Choreo.TRY2), pulse(t, Choreo.TRY3)));
-                  } else if (phase == Choreo.Phase.PUNCH1) {
-                      squash = pulse(t, Choreo.HIT1);
-                  } else if (phase == Choreo.Phase.PUNCH2) {
-                      squash = pulse(t, Choreo.HIT2);
-                  }
+                  float squash = squash(phase, t);
                   // cat e in composter se ingusteaza ca sa incapa
                   float narrow = 1F;
                   if (phase == Choreo.Phase.TRIES) narrow = Choreo.key(t, Choreo.TRY3 - 4, 1F, Choreo.TRY3, 0.75F);
                   if (phase == Choreo.Phase.PUNCH1 || phase == Choreo.Phase.PUNCH2) narrow = 0.75F;
-                  stack.scale(narrow * (1F + squash * 0.3F), 1F - squash * 0.25F, narrow * (1F + squash * 0.3F));
+                  stack.scale(fit * narrow * (1F + squash * 0.3F), fit * (1F - squash * 0.25F), fit * narrow * (1F + squash * 0.3F));
+                  return heading;
+              }
 
-                  stack.translate(0, -Choreo.HALF, 0);
-                  stack.mulPose(Axis.YP.rotationDegrees(180F - (heading + 180F)));
-                  if (phase == Choreo.Phase.DRAG) stack.mulPose(Axis.YP.rotationDegrees(Mth.sin(t * 0.3F) * 28F));
-                  stack.scale(-0.9375F, -0.9375F, 0.9375F);
-                  stack.translate(0, -1.501F, 0);
-                  model.renderToBuffer(stack, e.getMultiBufferSource().getBuffer(RenderType.entityTranslucent(p.getSkinTextureLocation())),
-                          e.getPackedLight(), squash > 0.4F ? OverlayTexture.pack(0, 3) : OverlayTexture.NO_OVERLAY, 1F, 1F, 1F, 1F);
-                  stack.popPose();
+              private static float squash(Choreo.Phase phase, float t) {
+                  return switch (phase) {
+                      case SLAM -> Math.max(pulse(t, Choreo.SLAM1), pulse(t, Choreo.SLAM2));
+                      case TRIES -> Math.max(pulse(t, Choreo.TRY1), Math.max(pulse(t, Choreo.TRY2), pulse(t, Choreo.TRY3)));
+                      case PUNCH1 -> pulse(t, Choreo.HIT1);
+                      case PUNCH2 -> pulse(t, Choreo.HIT2);
+                      default -> 0F;
+                  };
               }
 
               private static float pulse(float t, int hit) {
@@ -1459,17 +2704,19 @@ jobs:
               }
 
               /** Zbatere: power = cat de tare, up = directia bratelor. */
-              private static void flail(PlayerModel<AbstractClientPlayer> m, float t, float power, float up) {
-                  rot(m.rightArm, up + Mth.sin(t * 1.3F) * 1.3F * power, Mth.sin(t * 0.9F) * 0.4F * power, 0.5F + Mth.cos(t * 1.7F) * 0.6F * power);
-                  rot(m.leftArm, up + Mth.cos(t * 1.5F) * 1.3F * power, -Mth.sin(t * 1.1F) * 0.4F * power, -0.5F - Mth.sin(t * 1.9F) * 0.6F * power);
-                  rot(m.head, Mth.sin(t * 1.1F) * 0.5F * power, Mth.sin(t * 1.5F) * 0.9F * power, Mth.cos(t * 0.8F) * 0.3F * power);
-                  rot(m.rightLeg, Mth.sin(t * 1.4F) * 0.9F * power, 0, 0.12F);
-                  rot(m.leftLeg, -Mth.sin(t * 1.4F) * 0.9F * power, 0, -0.12F);
+              private static void flail(PlayerModel<AbstractClientPlayer> m, float time, float power, float up) {
+                  float t = time * SPEED;
+                  float p = power * 0.85F;
+                  rot(m.rightArm, up + Mth.sin(t * 1.3F) * 1.3F * p, Mth.sin(t * 0.9F) * 0.4F * p, 0.5F + Mth.cos(t * 1.7F) * 0.6F * p);
+                  rot(m.leftArm, up + Mth.cos(t * 1.5F) * 1.3F * p, -Mth.sin(t * 1.1F) * 0.4F * p, -0.5F - Mth.sin(t * 1.9F) * 0.6F * p);
+                  rot(m.head, Mth.sin(t * 1.1F) * 0.5F * p, Mth.sin(t * 1.5F) * 0.8F * p, Mth.cos(t * 0.8F) * 0.3F * p);
+                  rot(m.rightLeg, Mth.sin(t * 1.4F) * 0.9F * p, 0, 0.12F);
+                  rot(m.leftLeg, -Mth.sin(t * 1.4F) * 0.9F * p, 0, -0.12F);
               }
 
               /** Lat la pamant dupa izbitura. */
               private static void sprawl(PlayerModel<AbstractClientPlayer> m, float t, float twitch) {
-                  float j = Mth.sin(t * 3F) * twitch;
+                  float j = Mth.sin(t * 3F * SPEED) * twitch;
                   rot(m.rightArm, -2.6F + j * 0.3F, 0, 1.1F);
                   rot(m.leftArm, -2.3F - j * 0.3F, 0, -1.3F);
                   rot(m.head, -0.35F + j * 0.25F, 0.5F, 0.2F);
@@ -1504,11 +2751,11 @@ jobs:
                       case REGRAB -> flail(m, t, Choreo.key(t, 0, 0.1F, 20, 0.9F), -2.8F);
                       case DRAG -> {
                           // se agata de pamant cu mainile pe rand
-                          float c = Mth.sin(t * 0.55F);
-                          rot(m.rightArm, -2.7F + c * 0.55F, 0, 0.35F + Math.max(0F, c) * 0.5F);
-                          rot(m.leftArm, -2.7F - c * 0.55F, 0, -0.35F - Math.max(0F, -c) * 0.5F);
-                          rot(m.head, -0.6F + Mth.sin(t * 0.9F) * 0.2F, Mth.sin(t * 0.35F) * 0.9F, 0);
-                          rot(m.rightLeg, Mth.sin(t * 1.3F) * 0.5F, 0, 0.15F);
+                          float c = Mth.sin(t * 0.38F);
+                          rot(m.rightArm, -2.7F + c * 0.5F, 0, 0.35F + Math.max(0F, c) * 0.45F);
+                          rot(m.leftArm, -2.7F - c * 0.5F, 0, -0.35F - Math.max(0F, -c) * 0.45F);
+                          rot(m.head, -0.6F + Mth.sin(t * 0.55F) * 0.18F, Mth.sin(t * 0.22F) * 0.8F, 0);
+                          rot(m.rightLeg, Mth.sin(t * 0.8F) * 0.45F, 0, 0.15F);
                           rot(m.leftLeg, -0.1F, 0, -0.1F);
                       }
                       case LIFT -> flail(m, t, 1F, -2.5F);
@@ -1527,12 +2774,13 @@ jobs:
                           }
                       }
                       case PUNCH1, PUNCH2 -> {
-                          float power = phase == Choreo.Phase.PUNCH2 ? 0.45F
-                                  : Choreo.key(t, 0, 1F, Choreo.HIT1, 1F, 24, 1.5F, 36, 0.5F);
+                          float power = phase == Choreo.Phase.PUNCH2 ? 0.4F
+                                  : Choreo.key(t, 0, 0.9F, Choreo.HIT1, 0.9F, 24, 1.3F, 36, 0.4F);
+                          float kick = Mth.sin(t * 1.6F * SPEED) * 1.1F * power;
                           rot(m.rightArm, -3.1F, 0, 0);
                           rot(m.leftArm, -3.1F, 0, 0);
-                          rot(m.rightLeg, Mth.sin(t * 1.6F) * 1.1F * power, 0, 0.1F + 0.25F * power);
-                          rot(m.leftLeg, -Mth.sin(t * 1.6F) * 1.1F * power, 0, -0.1F - 0.25F * power);
+                          rot(m.rightLeg, kick, 0, 0.1F + 0.25F * power);
+                          rot(m.leftLeg, -kick, 0, -0.1F - 0.25F * power);
                       }
                       default -> { }
                   }
@@ -1542,6 +2790,360 @@ jobs:
                   m.leftSleeve.copyFrom(m.leftArm);
                   m.rightPants.copyFrom(m.rightLeg);
                   m.leftPants.copyFrom(m.leftLeg);
+              }
+          }
+          EOF
+
+      - name: Cod Java - panou, taste, camera
+        run: |
+          cd mod
+          J=src/main/java/com/horror/monstervillager/client
+
+          cat > $J/ClientSetup.java <<'EOF'
+          package com.horror.monstervillager.client;
+
+          import com.horror.monstervillager.MonsterMod;
+          import com.mojang.blaze3d.platform.InputConstants;
+          import net.minecraft.client.KeyMapping;
+          import net.minecraft.client.model.geom.ModelLayerLocation;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.EntityRenderersEvent;
+          import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import org.lwjgl.glfw.GLFW;
+
+          @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+          public class ClientSetup {
+              public static final ModelLayerLocation LAYER =
+                      new ModelLayerLocation(new ResourceLocation(MonsterMod.ID, "monster_villager"), "main");
+              public static final KeyMapping PANEL = new KeyMapping("key.monstervillager.panel",
+                      InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.monstervillager");
+              public static final KeyMapping DOWN = new KeyMapping("key.monstervillager.down",
+                      InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, "key.categories.monstervillager");
+
+              @SubscribeEvent
+              public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e) {
+                  e.registerLayerDefinition(LAYER, StalkerModel::createLayer);
+              }
+
+              @SubscribeEvent
+              public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+                  e.registerEntityRenderer(MonsterMod.STALKER.get(), StalkerRenderer::new);
+              }
+
+              @SubscribeEvent
+              public static void keys(RegisterKeyMappingsEvent e) {
+                  e.register(PANEL);
+                  e.register(DOWN);
+              }
+          }
+          EOF
+
+          cat > $J/ClientHooks.java <<'EOF'
+          package com.horror.monstervillager.client;
+
+          import com.horror.monstervillager.Controls;
+          import com.horror.monstervillager.MonsterMod;
+          import com.horror.monstervillager.Net;
+          import com.horror.monstervillager.Pet;
+          import com.horror.monstervillager.StalkerEntity;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.event.TickEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+
+          import java.util.ArrayList;
+          import java.util.List;
+
+          /** Legatura client: deschide panoul, tine jurnalul, citeste tastele. */
+          @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT)
+          public class ClientHooks {
+              public static final List<Component> LOG = new ArrayList<>();
+
+              public static void open(Net.OpenMsg msg) {
+                  Minecraft.getInstance().setScreen(new CommandScreen(msg));
+              }
+
+              public static void log(Component text) {
+                  LOG.add(text);
+                  while (LOG.size() > 100) LOG.remove(0);
+              }
+
+              @SubscribeEvent
+              public static void tick(TickEvent.ClientTickEvent e) {
+                  if (e.phase != TickEvent.Phase.END) return;
+                  Minecraft mc = Minecraft.getInstance();
+                  boolean playing = mc.player != null && mc.screen == null;
+                  Controls.up = playing && mc.options.keyJump.isDown();
+                  Controls.down = playing && ClientSetup.DOWN.isDown();
+                  Controls.boost = playing && mc.options.keySprint.isDown();
+                  while (ClientSetup.PANEL.consumeClick()) {
+                      if (playing) Net.CHANNEL.sendToServer(new Net.ActionMsg(Net.Action.OPEN, Pet.none(), "", 0));
+                  }
+                  if (mc.level == null || mc.isPaused()) return;
+                  // mob-urile prinse dau disperate din picioare
+                  for (var entity : mc.level.entitiesForRendering()) {
+                      if (entity instanceof LivingEntity living && living.getVehicle() instanceof StalkerEntity s && s.isActive()) {
+                          living.walkAnimation.update(0.8F, 0.4F);
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat > $J/CommandScreen.java <<'EOF'
+          package com.horror.monstervillager.client;
+
+          import com.horror.monstervillager.Net;
+          import com.horror.monstervillager.StalkerEntity;
+          import net.minecraft.client.gui.GuiGraphics;
+          import net.minecraft.client.gui.components.Button;
+          import net.minecraft.client.gui.components.EditBox;
+          import net.minecraft.client.gui.screens.Screen;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.util.FormattedCharSequence;
+          import net.minecraft.world.entity.Entity;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.decoration.ArmorStand;
+
+          import java.util.ArrayList;
+          import java.util.Comparator;
+          import java.util.List;
+
+          /** Panoul blestemat: comenzi, actiuni si tinte. */
+          public class CommandScreen extends Screen {
+              private static final int W = 320, H = 232, ROWS = 7;
+              private static final List<String> HISTORY = new ArrayList<>();
+              private static int tab;
+
+              private final Net.OpenMsg state;
+              private int mode;
+              private boolean guardian;
+              private boolean confirmRelease;
+              private int left, top, scroll, history;
+              private String draft = "", filter = "";
+              private EditBox command;
+
+              public CommandScreen(Net.OpenMsg state) {
+                  super(Component.literal("Panoul Blestemat"));
+                  this.state = state;
+                  this.mode = state.mode();
+                  this.guardian = state.guardian();
+                  this.history = HISTORY.size();
+              }
+
+              @Override
+              public boolean isPauseScreen() { return false; }
+
+              private void send(Net.Action action, String arg, int target) {
+                  Net.CHANNEL.sendToServer(new Net.ActionMsg(action, state.monster(), arg, target));
+              }
+
+              private Button button(String label, int x, int y, int w, Runnable run) {
+                  return addRenderableWidget(Button.builder(Component.literal(label), b -> run.run()).bounds(x, y, w, 20).build());
+              }
+
+              @Override
+              protected void init() {
+                  left = (width - W) / 2;
+                  top = Math.max(2, (height - H) / 2);
+                  command = null;
+                  String[] tabs = {"Comenzi", "Actiuni", "Tinte"};
+                  for (int i = 0; i < 3; i++) {
+                      int index = i;
+                      Button b = button(tabs[i], left + 8 + i * 102, top + 30, 100, () -> {
+                          tab = index;
+                          scroll = 0;
+                          confirmRelease = false;
+                          rebuildWidgets();
+                      });
+                      b.active = tab != i;
+                  }
+                  if (tab == 0) commandTab();
+                  else if (tab == 1) actionTab();
+                  else targetTab();
+              }
+
+              private void commandTab() {
+                  command = new EditBox(font, left + 9, top + 56, 236, 18, Component.literal("Comanda"));
+                  command.setMaxLength(32000);
+                  command.setValue(draft);
+                  command.setHint(Component.literal("orice comanda, ex: give @s elytra"));
+                  command.setResponder(s -> draft = s);
+                  addRenderableWidget(command);
+                  setInitialFocus(command);
+                  button("Executa", left + 250, top + 55, 62, this::run);
+
+                  String[][] quick = {
+                          {"Zi", "time set day"}, {"Noapte", "time set night"}, {"Senin", "weather clear"}, {"Furtuna", "weather thunder"},
+                          {"Vindeca", "effect give @s minecraft:instant_health 1 10"}, {"Creativ", "gamemode creative"},
+                          {"Survival", "gamemode survival"}, {"Unde e sat?", "locate structure #minecraft:village"}
+                  };
+                  for (int i = 0; i < quick.length; i++) {
+                      String cmd = quick[i][1];
+                      button(quick[i][0], left + 8 + (i % 4) * 77, top + 80 + (i / 4) * 22, 74, () -> send(Net.Action.COMMAND, cmd, 0));
+                  }
+              }
+
+              private void run() {
+                  String text = draft.trim();
+                  if (text.isEmpty()) return;
+                  send(Net.Action.COMMAND, text, 0);
+                  HISTORY.remove(text);
+                  HISTORY.add(text);
+                  history = HISTORY.size();
+                  command.setValue("");
+              }
+
+              private void actionTab() {
+                  String[] modes = {"Urmeaza-ma", "Stai aici", "Pazeste-ma"};
+                  for (int i = 0; i < 3; i++) {
+                      int index = i;
+                      Button b = button(modes[i], left + 8 + i * 102, top + 62, 100, () -> {
+                          mode = index;
+                          send(Net.Action.MODE, String.valueOf(index), 0);
+                          rebuildWidgets();
+                      });
+                      b.active = mode != i;
+                  }
+                  button(guardian ? "Forma de satean" : "Forma de Gardian", left + 8, top + 90, 151, () -> {
+                      guardian = !guardian;
+                      send(Net.Action.TRANSFORM, "", 0);
+                      onClose();
+                  });
+                  button("Vino la mine", left + 161, top + 90, 151, () -> send(Net.Action.CALL, "", 0));
+                  button("Adu-mi ceva rar", left + 8, top + 118, 151, () -> {
+                      send(Net.Action.GIFT, "", 0);
+                      onClose();
+                  });
+                  button("STOP (anuleaza tintele)", left + 161, top + 118, 151, () -> send(Net.Action.STOP, "", 0));
+                  button(confirmRelease ? "SIGUR? Apasa iar ca sa renunti" : "Renunta la el", left + 60, top + 154, 200, () -> {
+                      if (confirmRelease) {
+                          send(Net.Action.RELEASE, "", 0);
+                          onClose();
+                      } else {
+                          confirmRelease = true;
+                          rebuildWidgets();
+                      }
+                  });
+              }
+
+              private List<LivingEntity> targets() {
+                  List<LivingEntity> out = new ArrayList<>();
+                  if (minecraft == null || minecraft.level == null || minecraft.player == null) return out;
+                  String f = filter.toLowerCase();
+                  for (Entity e : minecraft.level.entitiesForRendering()) {
+                      if (e instanceof LivingEntity living && !(e instanceof StalkerEntity) && !(e instanceof ArmorStand)
+                              && e != minecraft.player && living.isAlive() && !living.isSpectator()
+                              && e.distanceTo(minecraft.player) < 48 && e.getName().getString().toLowerCase().contains(f)) {
+                          out.add(living);
+                      }
+                  }
+                  out.sort(Comparator.comparingDouble(e -> e.distanceToSqr(minecraft.player)));
+                  return out;
+              }
+
+              private void targetTab() {
+                  EditBox search = new EditBox(font, left + 9, top + 56, 164, 18, Component.literal("Cauta"));
+                  search.setValue(filter);
+                  search.setHint(Component.literal("cauta dupa nume..."));
+                  search.setResponder(s -> {
+                      if (!s.equals(filter)) {
+                          filter = s;
+                          scroll = 0;
+                          rebuildWidgets();
+                      }
+                  });
+                  addRenderableWidget(search);
+                  setInitialFocus(search);
+                  button("Toti monstrii", left + 178, top + 55, 134, () -> {
+                      send(Net.Action.KILL_HOSTILES, "", 0);
+                      onClose();
+                  });
+                  List<LivingEntity> all = targets();
+                  scroll = Math.max(0, Math.min(scroll, all.size() - ROWS));
+                  for (int i = 0; i < ROWS && i + scroll < all.size(); i++) {
+                      LivingEntity e = all.get(i + scroll);
+                      String label = e.getName().getString() + "  (" + (int) e.distanceTo(minecraft.player) + "m, "
+                              + (int) Math.ceil(e.getHealth()) + " HP)";
+                      button(label, left + 30, top + 80 + i * 20, 260, () -> {
+                          send(Net.Action.KILL, "", e.getId());
+                          onClose();
+                      });
+                  }
+              }
+
+              @Override
+              public boolean mouseScrolled(double x, double y, double delta) {
+                  if (tab == 2) {
+                      scroll -= (int) Math.signum(delta);
+                      rebuildWidgets();
+                      return true;
+                  }
+                  return super.mouseScrolled(x, y, delta);
+              }
+
+              @Override
+              public boolean keyPressed(int key, int scan, int mods) {
+                  if (tab == 0 && command != null && command.isFocused()) {
+                      if (key == 257 || key == 335) {
+                          run();
+                          return true;
+                      }
+                      if ((key == 265 || key == 264) && !HISTORY.isEmpty()) {
+                          history = Math.max(0, Math.min(HISTORY.size(), history + (key == 265 ? -1 : 1)));
+                          command.setValue(history < HISTORY.size() ? HISTORY.get(history) : "");
+                          return true;
+                      }
+                  }
+                  return super.keyPressed(key, scan, mods);
+              }
+
+              @Override
+              public void tick() {
+                  if (command != null) command.tick();
+              }
+
+              @Override
+              public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+                  renderBackground(g);
+                  g.fill(left - 2, top - 2, left + W + 2, top + H + 2, 0xFF8B1FD6);
+                  g.fill(left, top, left + W, top + H, 0xF0100814);
+                  g.fill(left, top, left + W, top + 27, 0xFF26092F);
+                  g.drawCenteredString(font, "\u2620 PANOUL BLESTEMAT \u2620", left + W / 2, top + 5, 0xFF5555);
+                  String modeName = mode == 1 ? "stai" : mode == 2 ? "paza" : "urmeaza";
+                  g.drawCenteredString(font, state.info() + " | " + (guardian ? "Gardian" : "Satean") + " | " + modeName
+                          + (state.busy() ? " | ocupat" : ""), left + W / 2, top + 16, 0xAAAAAA);
+                  if (tab == 0) {
+                      drawLog(g, top + 128, top + H - 6);
+                  } else if (tab == 1) {
+                      g.drawCenteredString(font, "G = panou   |   Shift + click dreapta = panou", left + W / 2, top + 182, 0x9977BB);
+                      g.drawCenteredString(font, "Zbor: WASD, Space sus, Z jos, Ctrl turbo", left + W / 2, top + 194, 0x9977BB);
+                      g.drawCenteredString(font, "Chat: !vino  !stai  !omoara zombie  !give @s apple", left + W / 2, top + 206, 0x9977BB);
+                  } else {
+                      g.drawCenteredString(font, "Alege victima (rotita = mai multe)", left + W / 2, top + H - 11, 0x888888);
+                  }
+                  super.render(g, mouseX, mouseY, partial);
+              }
+
+              private void drawLog(GuiGraphics g, int from, int to) {
+                  g.fill(left + 8, from, left + W - 8, to, 0xFF000000);
+                  List<FormattedCharSequence> lines = new ArrayList<>();
+                  for (Component c : ClientHooks.LOG) lines.addAll(font.split(c, W - 26));
+                  int fit = (to - from - 6) / 10;
+                  if (lines.isEmpty()) {
+                      g.drawString(font, "Spune-mi ce comanda sa fac, stapane...", left + 12, from + 4, 0x6A5A78);
+                      return;
+                  }
+                  int start = Math.max(0, lines.size() - fit);
+                  for (int i = start; i < lines.size(); i++) {
+                      g.drawString(font, lines.get(i), left + 12, from + 4 + (i - start) * 10, 0xDDDDDD);
+                  }
               }
           }
           EOF
