@@ -34,6 +34,9 @@ public final class RecoveryService {
     public static boolean applyGameMode(ServerPlayer player, GameType desiredMode) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(desiredMode, "desiredMode");
+        if (!WatcherConfig.SERVER.enabled.get()) {
+            return false;
+        }
         GameType currentMode = player.gameMode.getGameModeForPlayer();
         if (currentMode == desiredMode) {
             return false;
@@ -54,7 +57,7 @@ public final class RecoveryService {
     public static int applyBlockMutations(ServerLevel level, List<BlockMutationRequest> requests) {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(requests, "requests");
-        if (requests.isEmpty()) {
+        if (!WatcherConfig.SERVER.enabled.get() || requests.isEmpty()) {
             return 0;
         }
         int maximum = WatcherConfig.SERVER.maximumWorldChangesPerEvent.get();
