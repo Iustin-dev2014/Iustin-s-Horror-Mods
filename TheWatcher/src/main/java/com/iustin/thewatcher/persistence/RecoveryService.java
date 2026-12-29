@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.persistence;
 
 import com.iustin.thewatcher.config.WatcherConfig;
+import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -311,7 +312,7 @@ public final class RecoveryService {
 
     private static void requireAdministrator(ServerPlayer actor) {
         Objects.requireNonNull(actor, "actor");
-        if (actor.level().isClientSide || !actor.hasPermissions(4)) {
+        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(4))) {
             throw new SecurityException("Recovery conflict resolution requires permission level 4.");
         }
     }
