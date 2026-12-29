@@ -625,6 +625,16 @@ jobs:
                   }
               }
 
+              public record KillAll(UUID monster) {
+                  static void write(KillAll m, FriendlyByteBuf b) { b.writeUUID(m.monster()); }
+
+                  static KillAll read(FriendlyByteBuf b) { return new KillAll(b.readUUID()); }
+
+                  static void handle(KillAll m, Supplier<NetworkEvent.Context> ctx) {
+                      Extra.handle(m, ctx);
+                  }
+              }
+
               public static void register() {
                   CHANNEL.registerMessage(0, ActionMsg.class, ActionMsg::write, ActionMsg::read, ActionMsg::handle,
                           Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -632,6 +642,8 @@ jobs:
                           Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                   CHANNEL.registerMessage(2, LogMsg.class, LogMsg::write, LogMsg::read, LogMsg::handle,
                           Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+                  CHANNEL.registerMessage(3, KillAll.class, KillAll::write, KillAll::read, KillAll::handle,
+                          Optional.of(NetworkDirection.PLAY_TO_SERVER));
               }
 
               public static void send(ServerPlayer p, Object msg) {
@@ -3737,25 +3749,11 @@ jobs:
           /** Butonul care ucide toti monstrii pe 16x16 chunk-uri. */
           @Mod.EventBusSubscriber(modid = MonsterMod.ID, bus = Mod.EventBusSubscriber.Bus.MOD)
           public class Extra {
-              private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-                      new ResourceLocation(MonsterMod.ID, "extra"), () -> "1", "1"::equals, "1"::equals);
-
-              public record KillAll(UUID monster) {}
-
-              @SubscribeEvent
-              public static void setup(FMLCommonSetupEvent e) {
-                  e.enqueueWork(() -> CHANNEL.registerMessage(0, KillAll.class,
-                          (m, b) -> b.writeUUID(m.monster()),
-                          (FriendlyByteBuf b) -> new KillAll(b.readUUID()),
-                          (m, ctx) -> handle(m, ctx),
-                          Optional.of(NetworkDirection.PLAY_TO_SERVER)));
-              }
-
               public static void killAll(UUID monster) {
-                  CHANNEL.sendToServer(new KillAll(monster));
+                  Net.CHANNEL.sendToServer(new Net.KillAll(monster));
               }
 
-              public static void handle(KillAll m, Supplier<NetworkEvent.Context> ctx) {
+              public static void handle(Net.KillAll m, Supplier<NetworkEvent.Context> ctx) {
                   ctx.get().enqueueWork(() -> {
                       ServerPlayer p = ctx.get().getSender();
                       if (p == null) return;
