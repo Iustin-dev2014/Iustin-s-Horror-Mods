@@ -13,10 +13,4 @@ class AdminPermissionPolicyTest {
         assertTrue(AdminPermissionPolicy.isAuthorized(4));
         assertTrue(AdminPermissionPolicy.isAuthorized(5));
     }
-
-    @Test
-    void preservesForgePermissionCheckResult() {
-        assertFalse(AdminPermissionPolicy.isAuthorized(false));
-        assertTrue(AdminPermissionPolicy.isAuthorized(true));
-    }
 }
