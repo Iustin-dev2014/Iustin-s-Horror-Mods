@@ -40,6 +40,8 @@ public final class PlayerBehaviorSensors {
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END
                 || !(event.player instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.enabled.get()
+                || !WatcherConfig.SERVER.enabled.get()
                 || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
             return;
         }
@@ -71,6 +73,7 @@ public final class PlayerBehaviorSensors {
     @SubscribeEvent
     public static void onPlayerSleep(PlayerSleepInBedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.enabled.get()
                 || !WatcherConfig.SERVER.memorySensorsEnabled.get()
                 || event.getOptionalPos().isEmpty()) {
             return;
