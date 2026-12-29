@@ -24,7 +24,8 @@ public final class WatcherCoordinator {
     public static boolean release(Entity entity, RemovalReason reason) {
         Objects.requireNonNull(entity, "entity");
         Objects.requireNonNull(reason, "reason");
-        if (!reason.shouldDestroy() || !(entity.level() instanceof ServerLevel serverLevel)) {
+        if ((reason != RemovalReason.KILLED && reason != RemovalReason.DISCARDED)
+                || !(entity.level() instanceof ServerLevel serverLevel)) {
             return false;
         }
         return WorldStateData.get(serverLevel.getServer()).releaseWatcher(entity.getUUID());
