@@ -18,7 +18,10 @@ minecraft {
         }
         client { property 'forge.enabledGameTestNamespaces', 'the_watcher' }
         server { property 'forge.enabledGameTestNamespaces', 'the_watcher'; args '--nogui' }
-        gameTestServer { property 'forge.enabledGameTestNamespaces', 'the_watcher' }
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', 'the_watcher'
+            setForceExit false
+        }
         data {
             workingDirectory project.file('run-data')
             args '--mod', 'the_watcher', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
