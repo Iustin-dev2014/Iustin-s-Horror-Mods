@@ -9,6 +9,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtUtils;
@@ -205,7 +208,7 @@ public final class RecoveryService {
                 return false;
             }
             BlockState original = NbtUtils.readBlockState(
-                    server.registryAccess().registryOrThrow(Registries.BLOCK),
+                    blockLookup(server.registryAccess()),
                     entry.originalState()
             );
             if (!level.getBlockState(entry.position()).equals(original)
@@ -250,7 +253,7 @@ public final class RecoveryService {
     ) {
         try {
             BlockState original = NbtUtils.readBlockState(
-                    level.registryAccess().registryOrThrow(Registries.BLOCK),
+                    blockLookup(level.registryAccess()),
                     entry.originalState()
             );
             BlockState applied = NbtUtils.readBlockState(
@@ -278,6 +281,10 @@ public final class RecoveryService {
             journal.markBlockConflict(entry.id());
             LOGGER.error("Unable to recover world mutation {} safely.", entry.id(), exception);
         }
+    }
+
+    private static HolderGetter<Block> blockLookup(RegistryAccess registryAccess) {
+        return registryAccess.asGetterLookup().lookupOrThrow(Registries.BLOCK);
     }
 
     private static void requireAdministrator(ServerPlayer actor) {
