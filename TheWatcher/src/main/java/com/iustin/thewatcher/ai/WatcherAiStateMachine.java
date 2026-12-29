@@ -34,6 +34,15 @@ public final class WatcherAiStateMachine {
         return ALLOWED_TRANSITIONS.get(currentState).contains(nextState);
     }
 
+    public void restoreState(WatcherState restoredState, long transitionGameTime) {
+        Objects.requireNonNull(restoredState, "restoredState");
+        if (transitionGameTime < -1L) {
+            throw new IllegalArgumentException("Transition game time must be -1 or non-negative.");
+        }
+        currentState = restoredState;
+        lastTransitionGameTime = transitionGameTime;
+    }
+
     public Optional<Transition> transitionTo(
             WatcherState nextState,
             TransitionReason reason,
