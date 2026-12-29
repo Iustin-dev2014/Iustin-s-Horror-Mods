@@ -532,8 +532,8 @@ def make_entrance():
     t.set(30, 3, 2, "minecraft:air")
     t.set(30, 0, 8, "minecraft:jigsaw", {"orientation": "down_east"},
           jigsaw_nbt("monstervillager:entrance", "monstervillager:down", "monstervillager:cursed/room_01"))
-    add_marker_grid(t, 4, (24, 30, 36), (2, 8, 14))
-    add_marker_grid(t, 9, (24, 30, 36), (2, 8, 14))
+    add_marker_grid(t, 4, (26, 30, 34), (4, 8, 12))
+    add_marker_grid(t, 9, (26, 30, 34), (4, 8, 12))
     t.save("entrance")
 
 def spawner_nbt(entity_id):
@@ -612,8 +612,8 @@ def make_room(stage):
         t.set(10, 0, 10, "minecraft:bedrock")
 
     # Stage identity and anti-teleport / anti-build markers.
-    add_marker_grid(t, 4, (4, 10, 16), (4, 10, 16))
-    t.set(10, 2, 1, "minecraft:stone_button", {"face":"wall","facing":"south","powered":"false"})
+    add_marker_grid(t, 4, (6, 10, 14), (6, 10, 14))
+    t.set(10, 1, 2, "minecraft:stone_button", {"face":"floor","facing":"north","powered":"false"})
 
     # Visual staging: every chamber has a distinct palette and readable silhouette.
     for x in range(3, 18):
@@ -689,7 +689,7 @@ def make_room(stage):
         # Final combat chamber, spawners and an exposed central arena.
         for x, z, mob in ((4,4,"minecraft:ravager"),(16,4,"minecraft:witch"),
                           (4,16,"minecraft:pillager"),(16,16,"minecraft:ravager")):
-            t.set(x, 2, z, "minecraft:spawner", block_nbt=spawner_nbt(mob))
+            t.set(x, 1, z, "minecraft:spawner", block_nbt=spawner_nbt(mob))
         for x in range(6, 15):
             t.set(x, 1, 6, "minecraft:iron_bars")
             t.set(x, 1, 14, "minecraft:iron_bars")
