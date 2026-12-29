@@ -23,7 +23,7 @@ public final class WatcherAdminService {
                 || level.getServer() != actor.serverLevel().getServer()) {
             throw new IllegalArgumentException("The Watcher must belong to the actor's server.");
         }
-        return watcher.administratorOverride(state, level.getGameTime());
+        return watcher.administratorOverride(actor, state, level.getGameTime());
     }
 
     public static void pinTarget(ServerPlayer actor, ServerPlayer target) {
