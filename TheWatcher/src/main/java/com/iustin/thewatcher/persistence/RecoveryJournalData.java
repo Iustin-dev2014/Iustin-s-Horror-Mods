@@ -61,7 +61,11 @@ public final class RecoveryJournalData extends SavedData {
                 GameType original = GameType.valueOf(entryTag.getString("original"));
                 GameType applied = GameType.valueOf(entryTag.getString("applied"));
                 boolean conflict = entryTag.getBoolean("conflict");
-                data.gameModeEntries.putIfAbsent(playerId, new GameModeEntry(playerId, original, applied, conflict));
+                boolean recoveryPending = entryTag.getBoolean("recovery_pending");
+                data.gameModeEntries.putIfAbsent(
+                        playerId,
+                        new GameModeEntry(playerId, original, applied, conflict, recoveryPending)
+                );
             } catch (IllegalArgumentException exception) {
                 LOGGER.warn("Skipping malformed GameMode recovery journal entry at index {}.", index, exception);
             }
@@ -85,7 +89,8 @@ public final class RecoveryJournalData extends SavedData {
                         NbtUtils.readBlockPos(entryTag.getCompound("position")),
                         entryTag.getCompound("original"),
                         entryTag.getCompound("applied"),
-                        entryTag.getBoolean("conflict")
+                        entryTag.getBoolean("conflict"),
+                        entryTag.getBoolean("recovery_pending")
                 );
                 data.blockEntries.putIfAbsent(id, entry);
             } catch (IllegalArgumentException exception) {
@@ -105,6 +110,7 @@ public final class RecoveryJournalData extends SavedData {
             entryTag.putString("original", entry.original().name());
             entryTag.putString("applied", entry.applied().name());
             entryTag.putBoolean("conflict", entry.conflict());
+            entryTag.putBoolean("recovery_pending", entry.recoveryPending());
             modes.add(entryTag);
         });
         tag.put(GAME_MODES_KEY, modes);
@@ -118,6 +124,7 @@ public final class RecoveryJournalData extends SavedData {
             entryTag.put("original", entry.originalState());
             entryTag.put("applied", entry.appliedState());
             entryTag.putBoolean("conflict", entry.conflict());
+            entryTag.putBoolean("recovery_pending", entry.recoveryPending());
             blocks.add(entryTag);
         });
         tag.put(BLOCKS_KEY, blocks);
@@ -133,7 +140,7 @@ public final class RecoveryJournalData extends SavedData {
         }
         if (gameModeEntries.putIfAbsent(
                 playerId,
-                new GameModeEntry(playerId, original, applied, false)
+                new GameModeEntry(playerId, original, applied, false, false)
         ) != null) {
             throw new IllegalStateException("A GameMode recovery entry already exists for player " + playerId);
         }
@@ -160,6 +167,25 @@ public final class RecoveryJournalData extends SavedData {
 
     public List<GameModeEntry> gameModeEntries() {
         return List.copyOf(gameModeEntries.values());
+    }
+
+    public void markAllPending() {
+        boolean changed = false;
+        for (Map.Entry<UUID, GameModeEntry> entry : gameModeEntries.entrySet()) {
+            if (!entry.getValue().recoveryPending()) {
+                entry.setValue(entry.getValue().withRecoveryPending(true));
+                changed = true;
+            }
+        }
+        for (Map.Entry<UUID, BlockMutationEntry> entry : blockEntries.entrySet()) {
+            if (!entry.getValue().recoveryPending()) {
+                entry.setValue(entry.getValue().withRecoveryPending(true));
+                changed = true;
+            }
+        }
+        if (changed) {
+            setDirty();
+        }
     }
 
     public void addBlockEntry(
@@ -189,6 +215,7 @@ public final class RecoveryJournalData extends SavedData {
                 position,
                 originalState,
                 appliedState,
+                false,
                 false
         ));
         setDirty();
@@ -220,7 +247,13 @@ public final class RecoveryJournalData extends SavedData {
         return !gameModeEntries.isEmpty() || !blockEntries.isEmpty();
     }
 
-    public record GameModeEntry(UUID playerId, GameType original, GameType applied, boolean conflict) {
+    public record GameModeEntry(
+            UUID playerId,
+            GameType original,
+            GameType applied,
+            boolean conflict,
+            boolean recoveryPending
+    ) {
         public GameModeEntry {
             Objects.requireNonNull(playerId, "playerId");
             Objects.requireNonNull(original, "original");
@@ -228,7 +261,11 @@ public final class RecoveryJournalData extends SavedData {
         }
 
         public GameModeEntry withConflict(boolean newConflict) {
-            return new GameModeEntry(playerId, original, applied, newConflict);
+            return new GameModeEntry(playerId, original, applied, newConflict, recoveryPending);
+        }
+
+        public GameModeEntry withRecoveryPending(boolean pending) {
+            return new GameModeEntry(playerId, original, applied, conflict, pending);
         }
     }
 
@@ -238,7 +275,8 @@ public final class RecoveryJournalData extends SavedData {
             BlockPos position,
             CompoundTag originalState,
             CompoundTag appliedState,
-            boolean conflict
+            boolean conflict,
+            boolean recoveryPending
     ) {
         public BlockMutationEntry {
             Objects.requireNonNull(id, "id");
@@ -259,7 +297,27 @@ public final class RecoveryJournalData extends SavedData {
         }
 
         public BlockMutationEntry withConflict(boolean newConflict) {
-            return new BlockMutationEntry(id, dimension, position, originalState, appliedState, newConflict);
+            return new BlockMutationEntry(
+                    id,
+                    dimension,
+                    position,
+                    originalState,
+                    appliedState,
+                    newConflict,
+                    recoveryPending
+            );
+        }
+
+        public BlockMutationEntry withRecoveryPending(boolean pending) {
+            return new BlockMutationEntry(
+                    id,
+                    dimension,
+                    position,
+                    originalState,
+                    appliedState,
+                    conflict,
+                    pending
+            );
         }
     }
 }
