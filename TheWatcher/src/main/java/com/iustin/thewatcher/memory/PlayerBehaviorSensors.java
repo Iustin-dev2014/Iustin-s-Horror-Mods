@@ -20,7 +20,6 @@ public final class PlayerBehaviorSensors {
     private static final int ROUTE_SAMPLE_INTERVAL_TICKS = 200;
     private static final int AREA_SAMPLE_INTERVAL_TICKS = 1200;
     private static final int HIDING_SAMPLE_INTERVAL_TICKS = 100;
-    private static final double STATIONARY_SPEED_SQUARED = 0.0025D;
 
     private PlayerBehaviorSensors() {
         throw new IllegalStateException("Event subscriber");
