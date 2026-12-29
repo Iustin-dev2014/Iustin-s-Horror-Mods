@@ -27,7 +27,9 @@ public final class EncounterDirector {
 
     public static void tick(WatcherEntity watcher) {
         Objects.requireNonNull(watcher, "watcher");
-        if (!(watcher.level() instanceof ServerLevel level) || watcher.isRemoved()) {
+        if (!WatcherConfig.SERVER.enabled.get()
+                || !(watcher.level() instanceof ServerLevel level)
+                || watcher.isRemoved()) {
             return;
         }
 
