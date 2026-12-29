@@ -3,6 +3,8 @@ package com.iustin.thewatcher.admin;
 import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.entity.WatcherEntity;
+import com.iustin.thewatcher.persistence.RecoveryService;
+import java.util.UUID;
 import java.util.Objects;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +40,24 @@ public final class WatcherAdminService {
     public static void clearPinnedTarget(ServerPlayer actor) {
         requireAdministrator(actor);
         EncounterDirector.clearAdministratorTarget(actor);
+    }
+
+    public static boolean resolveGameModeConflict(
+            ServerPlayer actor,
+            ServerPlayer target,
+            boolean forceRestoreOriginal
+    ) {
+        requireAdministrator(actor);
+        return RecoveryService.resolveGameModeConflict(actor, target, forceRestoreOriginal);
+    }
+
+    public static boolean resolveBlockConflict(
+            ServerPlayer actor,
+            UUID journalEntryId,
+            boolean forceRestoreOriginal
+    ) {
+        requireAdministrator(actor);
+        return RecoveryService.resolveBlockConflict(actor, journalEntryId, forceRestoreOriginal);
     }
 
     private static void requireAdministrator(ServerPlayer actor) {
