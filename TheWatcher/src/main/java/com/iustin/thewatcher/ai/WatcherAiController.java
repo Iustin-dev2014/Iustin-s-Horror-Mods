@@ -3,6 +3,7 @@ package com.iustin.thewatcher.ai;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import java.util.Objects;
 import java.util.Optional;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
@@ -11,6 +12,11 @@ import net.minecraft.world.level.Level;
  * Navigation and damage are only issued from the entity tick.
  */
 public final class WatcherAiController {
+    private static final String STATE_KEY = "ai_state";
+    private static final String STATE_ENTERED_KEY = "ai_state_entered";
+    private static final String LAST_TRANSITION_KEY = "ai_last_transition";
+    private static final String NEXT_ATTACK_KEY = "ai_next_attack";
+    private static final String NEXT_PATH_REFRESH_KEY = "ai_next_path_refresh";
     private static final double STALK_SPEED = 0.72D;
     private static final double HUNT_SPEED = 1.12D;
     private static final double HUNT_DISTANCE_SQUARED = 18.0D * 18.0D;
@@ -21,13 +27,61 @@ public final class WatcherAiController {
     private static final long RETREAT_DURATION_TICKS = 60L;
     private static final long COOLDOWN_DURATION_TICKS = 100L;
 
-    private final WatcherAiStateMachine stateMachine = new WatcherAiStateMachine();
+    private WatcherAiStateMachine stateMachine = new WatcherAiStateMachine();
     private long stateEnteredGameTime;
     private long nextAttackGameTime;
     private long nextPathRefreshGameTime;
 
     public WatcherState currentState() {
         return stateMachine.currentState();
+    }
+
+    public boolean administratorOverride(WatcherState nextState, long gameTime) {
+        Objects.requireNonNull(nextState, "nextState");
+        Optional<WatcherAiStateMachine.Transition> changed =
+                stateMachine.transitionTo(nextState, TransitionReason.ADMIN_OVERRIDE, gameTime);
+        changed.ifPresent(ignored -> stateEnteredGameTime = gameTime);
+        return changed.isPresent();
+    }
+
+    public void save(CompoundTag tag) {
+        Objects.requireNonNull(tag, "tag");
+        tag.putString(STATE_KEY, stateMachine.currentState().name());
+        tag.putLong(STATE_ENTERED_KEY, stateEnteredGameTime);
+        tag.putLong(LAST_TRANSITION_KEY, stateMachine.lastTransitionGameTime());
+        tag.putLong(NEXT_ATTACK_KEY, nextAttackGameTime);
+        tag.putLong(NEXT_PATH_REFRESH_KEY, nextPathRefreshGameTime);
+    }
+
+    public void load(CompoundTag tag, long currentGameTime) {
+        Objects.requireNonNull(tag, "tag");
+        if (currentGameTime < 0L) {
+            throw new IllegalArgumentException("Current game time must not be negative.");
+        }
+
+        try {
+            WatcherState restoredState = WatcherState.valueOf(tag.getString(STATE_KEY));
+            long restoredEntered = tag.getLong(STATE_ENTERED_KEY);
+            long restoredTransition = tag.getLong(LAST_TRANSITION_KEY);
+            long restoredAttack = tag.getLong(NEXT_ATTACK_KEY);
+            long restoredPath = tag.getLong(NEXT_PATH_REFRESH_KEY);
+            if (restoredEntered < 0L || restoredEntered > currentGameTime
+                    || restoredTransition < -1L || restoredTransition > currentGameTime
+                    || restoredAttack < 0L || restoredPath < 0L) {
+                throw new IllegalArgumentException("Persisted AI timestamps are outside the valid game-time range.");
+            }
+
+            stateMachine = new WatcherAiStateMachine();
+            stateMachine.restoreState(restoredState, restoredTransition);
+            stateEnteredGameTime = restoredEntered;
+            nextAttackGameTime = restoredAttack;
+            nextPathRefreshGameTime = restoredPath;
+        } catch (IllegalArgumentException exception) {
+            stateMachine = new WatcherAiStateMachine();
+            stateEnteredGameTime = currentGameTime;
+            nextAttackGameTime = currentGameTime;
+            nextPathRefreshGameTime = currentGameTime;
+        }
     }
 
     public void tick(WatcherEntity watcher) {
