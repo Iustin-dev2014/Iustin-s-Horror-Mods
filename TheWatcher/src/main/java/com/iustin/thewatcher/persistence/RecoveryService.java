@@ -15,7 +15,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.BlockState;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
@@ -176,7 +176,8 @@ public final class RecoveryService {
                     server.registryAccess().registryOrThrow(Registries.BLOCK),
                     entry.originalState()
             );
-            if (!level.setBlock(entry.position(), original, 3)) {
+            if (!level.getBlockState(entry.position()).equals(original)
+                    && !level.setBlock(entry.position(), original, 3)) {
                 return false;
             }
         }
