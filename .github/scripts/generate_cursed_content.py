@@ -387,6 +387,14 @@ public final class CursedDungeonProtection {
 }
 ''', encoding="utf-8")
 
+# Register the field manual inventory model; without it the item renders as missing.
+manual_model = RES / "assets/monstervillager/models/item/field_manual.json"
+manual_model.parent.mkdir(parents=True, exist_ok=True)
+manual_model.write_text(json.dumps({
+    "parent": "minecraft:item/generated",
+    "textures": {"layer0": "monstervillager:item/field_manual"}
+}, indent=2) + "\\n", encoding="utf-8")
+
 # Localized item name and tooltip.
 for locale in ("en_us", "ro_ro"):
     lang_file = RES / f"assets/monstervillager/lang/{locale}.json"
