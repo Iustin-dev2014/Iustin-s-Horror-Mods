@@ -62,14 +62,14 @@ public final class WatcherEntity extends Monster {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         aiController.save(tag);
         tag.putLong(NEXT_ENCOUNTER_EVALUATION_KEY, nextEncounterEvaluationGameTime);
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         long currentGameTime = level().getGameTime();
         aiController.load(tag, currentGameTime);
