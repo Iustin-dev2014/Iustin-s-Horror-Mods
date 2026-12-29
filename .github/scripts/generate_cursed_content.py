@@ -409,7 +409,7 @@ tag.mkdir(parents=True, exist_ok=True)
     "step": "surface_structures",
     "terrain_adaptation": "beard_thin",
     "start_pool": "monstervillager:cursed/entrance",
-    "size": 10,
+    "size": 7,
     "start_height": {"absolute": 0},
     "project_start_to_heightmap": "WORLD_SURFACE_WG",
     "max_distance_from_center": 128,
