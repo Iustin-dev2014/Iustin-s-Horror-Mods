@@ -1,0 +1,182 @@
+package com.iustin.thewatcher.ai;
+
+import com.iustin.thewatcher.entity.WatcherEntity;
+import java.util.Objects;
+import java.util.Optional;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+
+/**
+ * Drives the Watcher's high-level state machine on the logical server.
+ * Navigation and damage are only issued from the entity tick.
+ */
+public final class WatcherAiController {
+    private static final double STALK_SPEED = 0.72D;
+    private static final double HUNT_SPEED = 1.12D;
+    private static final double HUNT_DISTANCE_SQUARED = 18.0D * 18.0D;
+    private static final double ATTACK_DISTANCE_SQUARED = 2.8D * 2.8D;
+    private static final double ATTACK_RESET_DISTANCE_SQUARED = 3.8D * 3.8D;
+    private static final long PATH_REFRESH_TICKS = 10L;
+    private static final long ATTACK_COOLDOWN_TICKS = 24L;
+    private static final long RETREAT_DURATION_TICKS = 60L;
+    private static final long COOLDOWN_DURATION_TICKS = 100L;
+
+    private final WatcherAiStateMachine stateMachine = new WatcherAiStateMachine();
+    private long stateEnteredGameTime;
+    private long nextAttackGameTime;
+    private long nextPathRefreshGameTime;
+
+    public WatcherState currentState() {
+        return stateMachine.currentState();
+    }
+
+    public void tick(WatcherEntity watcher) {
+        Objects.requireNonNull(watcher, "watcher");
+        Level level = watcher.level();
+        if (level.isClientSide || watcher.isRemoved()) {
+            return;
+        }
+
+        long gameTime = level.getGameTime();
+        LivingEntity target = watcher.getTarget();
+        if (!isValidTarget(watcher, target)) {
+            watcher.setAggressive(false);
+            watcher.getNavigation().stop();
+            tickWithoutTarget(gameTime);
+            return;
+        }
+
+        double distanceSquared = watcher.distanceToSqr(target);
+        watcher.getLookControl().setLookAt(target, 30.0F, 30.0F);
+
+        switch (stateMachine.currentState()) {
+            case DORMANT -> transition(WatcherState.OBSERVATION, TransitionReason.TARGET_ACQUIRED, gameTime);
+            case OBSERVATION -> transition(WatcherState.STALKING, TransitionReason.TARGET_ACQUIRED, gameTime);
+            case SUSPICION -> transition(WatcherState.STALKING, TransitionReason.TARGET_ACQUIRED, gameTime);
+            case STALKING -> tickStalking(watcher, target, distanceSquared, gameTime);
+            case HUNTING -> tickHunting(watcher, target, distanceSquared, gameTime);
+            case ATTACK -> tickAttack(watcher, target, distanceSquared, gameTime);
+            case RETREAT -> tickRetreat(watcher, target, gameTime);
+            case COOLDOWN -> tickCooldown(watcher, gameTime);
+            case DISAPPEARING, RITUAL_INTERRUPTED -> {
+                watcher.setAggressive(false);
+                watcher.getNavigation().stop();
+            }
+        }
+    }
+
+    private boolean isValidTarget(WatcherEntity watcher, LivingEntity target) {
+        return target != null
+                && target.isAlive()
+                && !target.isRemoved()
+                && target.level() == watcher.level();
+    }
+
+    private void tickStalking(
+            WatcherEntity watcher,
+            LivingEntity target,
+            double distanceSquared,
+            long gameTime
+    ) {
+        watcher.setAggressive(false);
+        navigateIfDue(watcher, target, STALK_SPEED, gameTime);
+        if (distanceSquared <= HUNT_DISTANCE_SQUARED) {
+            transition(WatcherState.HUNTING, TransitionReason.FEAR_ESCALATION, gameTime);
+        }
+    }
+
+    private void tickHunting(
+            WatcherEntity watcher,
+            LivingEntity target,
+            double distanceSquared,
+            long gameTime
+    ) {
+        watcher.setAggressive(true);
+        if (distanceSquared <= ATTACK_DISTANCE_SQUARED) {
+            watcher.getNavigation().stop();
+            transition(WatcherState.ATTACK, TransitionReason.ATTACK_TRIGGERED, gameTime);
+            return;
+        }
+        navigateIfDue(watcher, target, HUNT_SPEED, gameTime);
+    }
+
+    private void tickAttack(
+            WatcherEntity watcher,
+            LivingEntity target,
+            double distanceSquared,
+            long gameTime
+    ) {
+        watcher.setAggressive(true);
+        if (distanceSquared > ATTACK_RESET_DISTANCE_SQUARED) {
+            transition(WatcherState.HUNTING, TransitionReason.TARGET_ACQUIRED, gameTime);
+            return;
+        }
+        watcher.getNavigation().stop();
+        if (gameTime >= nextAttackGameTime && watcher.hasLineOfSight(target)) {
+            watcher.doHurtTarget(target);
+            nextAttackGameTime = gameTime + ATTACK_COOLDOWN_TICKS;
+        }
+    }
+
+    private void tickRetreat(WatcherEntity watcher, LivingEntity target, long gameTime) {
+        watcher.setAggressive(false);
+        watcher.getNavigation().stop();
+        if (gameTime - stateEnteredGameTime >= RETREAT_DURATION_TICKS) {
+            transition(WatcherState.COOLDOWN, TransitionReason.COOLDOWN_EXPIRED, gameTime);
+        } else if (target != null && target.isAlive()) {
+            watcher.getLookControl().setLookAt(target, 20.0F, 20.0F);
+        }
+    }
+
+    private void tickCooldown(WatcherEntity watcher, long gameTime) {
+        watcher.setAggressive(false);
+        watcher.getNavigation().stop();
+        if (gameTime - stateEnteredGameTime >= COOLDOWN_DURATION_TICKS) {
+            transition(WatcherState.DORMANT, TransitionReason.COOLDOWN_EXPIRED, gameTime);
+        }
+    }
+
+    private void tickWithoutTarget(long gameTime) {
+        switch (stateMachine.currentState()) {
+            case OBSERVATION -> transition(WatcherState.DORMANT, TransitionReason.TARGET_LOST, gameTime);
+            case STALKING -> transition(WatcherState.SUSPICION, TransitionReason.TARGET_LOST, gameTime);
+            case SUSPICION, HUNTING, ATTACK ->
+                    transition(WatcherState.RETREAT, TransitionReason.TARGET_LOST, gameTime);
+            case RETREAT -> {
+                if (gameTime - stateEnteredGameTime >= RETREAT_DURATION_TICKS) {
+                    transition(WatcherState.COOLDOWN, TransitionReason.COOLDOWN_EXPIRED, gameTime);
+                }
+            }
+            case COOLDOWN -> tickCooldownWithoutTarget(gameTime);
+            case RITUAL_INTERRUPTED ->
+                    transition(WatcherState.RETREAT, TransitionReason.RITUAL_INTERRUPTED, gameTime);
+            case DORMANT, DISAPPEARING -> {
+                // No target-dependent work is required.
+            }
+        }
+    }
+
+    private void tickCooldownWithoutTarget(long gameTime) {
+        if (gameTime - stateEnteredGameTime >= COOLDOWN_DURATION_TICKS) {
+            transition(WatcherState.DORMANT, TransitionReason.COOLDOWN_EXPIRED, gameTime);
+        }
+    }
+
+    private void navigateIfDue(
+            WatcherEntity watcher,
+            LivingEntity target,
+            double speed,
+            long gameTime
+    ) {
+        if (gameTime >= nextPathRefreshGameTime) {
+            watcher.getNavigation().moveTo(target, speed);
+            nextPathRefreshGameTime = gameTime + PATH_REFRESH_TICKS;
+        }
+    }
+
+    private void transition(WatcherState next, TransitionReason reason, long gameTime) {
+        Optional<WatcherAiStateMachine.Transition> changed =
+                stateMachine.transitionTo(next, reason, gameTime);
+        changed.ifPresent(ignored -> stateEnteredGameTime = gameTime);
+    }
+}
