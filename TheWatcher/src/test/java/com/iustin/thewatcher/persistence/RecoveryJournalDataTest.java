@@ -18,6 +18,7 @@ class RecoveryJournalDataTest {
         UUID playerId = UUID.randomUUID();
         original.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.SPECTATOR);
         original.markGameModeConflict(playerId);
+        original.markAllPending();
 
         RecoveryJournalData restored = RecoveryJournalData.load(original.save(new CompoundTag()));
 
@@ -27,6 +28,7 @@ class RecoveryJournalDataTest {
         assertEquals(GameType.SURVIVAL, entry.original());
         assertEquals(GameType.SPECTATOR, entry.applied());
         assertTrue(entry.conflict());
+        assertTrue(entry.recoveryPending());
     }
 
     @Test
@@ -42,6 +44,7 @@ class RecoveryJournalDataTest {
                 originalState,
                 appliedState
         );
+        original.markAllPending();
         originalState.putString("mutated_after_record", "must_not_leak");
 
         RecoveryJournalData restored = RecoveryJournalData.load(original.save(new CompoundTag()));
@@ -55,6 +58,7 @@ class RecoveryJournalDataTest {
                 entry.originalState()
         );
         assertFalse(entry.conflict());
+        assertTrue(entry.recoveryPending());
     }
 
     @Test
