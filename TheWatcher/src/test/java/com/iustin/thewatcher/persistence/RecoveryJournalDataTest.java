@@ -51,7 +51,7 @@ class RecoveryJournalDataTest {
         assertEquals(id, entry.id());
         assertEquals(new BlockPos(4, 70, 8), entry.position());
         assertEquals(
-                NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState()),
+                blockState("minecraft:stone"),
                 entry.originalState()
         );
         assertFalse(entry.conflict());
@@ -68,7 +68,7 @@ class RecoveryJournalDataTest {
         );
 
         ResourceLocation dimension = new ResourceLocation("minecraft", "overworld");
-        CompoundTag state = NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState());
+        CompoundTag state = blockState("minecraft:stone");
         data.addBlockEntry(UUID.randomUUID(), dimension, new BlockPos(0, 64, 0), state, state);
         org.junit.jupiter.api.Assertions.assertThrows(
                 IllegalStateException.class,
