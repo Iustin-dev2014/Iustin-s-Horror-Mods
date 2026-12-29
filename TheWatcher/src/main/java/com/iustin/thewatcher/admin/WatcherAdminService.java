@@ -62,7 +62,9 @@ public final class WatcherAdminService {
 
     private static void requireAdministrator(ServerPlayer actor) {
         Objects.requireNonNull(actor, "actor");
-        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(REQUIRED_PERMISSION_LEVEL))) {
+        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(
+                actor.hasPermissions(REQUIRED_PERMISSION_LEVEL) ? REQUIRED_PERMISSION_LEVEL : 0
+        )) {
             throw new SecurityException("The Watcher Control Panel requires permission level 4.");
         }
     }
