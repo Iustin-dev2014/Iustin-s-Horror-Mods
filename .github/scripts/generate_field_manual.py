@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 from PIL import Image, ImageDraw
 
-ROOT = Path("mod")
+ROOT = Path("MonsterVillager")
 JAVA = ROOT / "src/main/java/com/horror/monstervillager"
 CLIENT = JAVA / "client"
 RES = ROOT / "src/main/resources"
