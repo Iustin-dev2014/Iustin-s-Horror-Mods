@@ -3702,6 +3702,364 @@ jobs:
           }
           EOF
 
+      - name: Extindere v5 (dialoguri, taburi, ucide tot)
+        run: |
+          cd mod
+          J=src/main/java/com/horror/monstervillager
+
+          cat > $J/Extra.java <<'EOF'
+          package com.horror.monstervillager;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.network.FriendlyByteBuf;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.world.entity.Entity;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.MobCategory;
+          import net.minecraft.world.entity.monster.Enemy;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+          import net.minecraftforge.network.NetworkDirection;
+          import net.minecraftforge.network.NetworkEvent;
+          import net.minecraftforge.network.NetworkRegistry;
+          import net.minecraftforge.network.simple.SimpleChannel;
+
+          import java.util.ArrayList;
+          import java.util.List;
+          import java.util.Optional;
+          import java.util.UUID;
+          import java.util.function.Supplier;
+
+          /** Butonul care ucide toti monstrii pe 16x16 chunk-uri. */
+          @Mod.EventBusSubscriber(modid = MonsterMod.ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+          public class Extra {
+              private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+                      new ResourceLocation(MonsterMod.ID, "extra"), () -> "1", "1"::equals, "1"::equals);
+
+              public record KillAll(UUID monster) {}
+
+              @SubscribeEvent
+              public static void setup(FMLCommonSetupEvent e) {
+                  e.enqueueWork(() -> CHANNEL.registerMessage(0, KillAll.class,
+                          (m, b) -> b.writeUUID(m.monster()),
+                          (FriendlyByteBuf b) -> new KillAll(b.readUUID()),
+                          Extra::handle,
+                          Optional.of(NetworkDirection.PLAY_TO_SERVER)));
+              }
+
+              public static void killAll(UUID monster) {
+                  CHANNEL.sendToServer(new KillAll(monster));
+              }
+
+              private static void handle(KillAll m, Supplier<NetworkEvent.Context> ctx) {
+                  ctx.get().enqueueWork(() -> {
+                      ServerPlayer p = ctx.get().getSender();
+                      if (p == null) return;
+                      ServerLevel level = p.serverLevel();
+                      if (!(level.getEntity(m.monster()) instanceof StalkerEntity s) || !s.isOwner(p)) return;
+                      // 16x16 chunk-uri, centrate pe chunk-ul jucatorului
+                      int cx = p.chunkPosition().x;
+                      int cz = p.chunkPosition().z;
+                      List<LivingEntity> victims = new ArrayList<>();
+                      for (Entity e : level.getAllEntities()) {
+                          if (!(e instanceof LivingEntity living) || !living.isAlive()) continue;
+                          int dx = living.chunkPosition().x - cx;
+                          int dz = living.chunkPosition().z - cz;
+                          if (dx < -8 || dx > 7 || dz < -8 || dz > 7) continue;
+                          boolean monster = living instanceof StalkerEntity other
+                                  ? !other.isTamed()
+                                  : living instanceof Enemy || living.getType().getCategory() == MobCategory.MONSTER;
+                          if (monster) victims.add(living);
+                      }
+                      for (LivingEntity victim : victims) {
+                          if (victim instanceof StalkerEntity wild) wild.stopAll();
+                          victim.kill();
+                      }
+                      p.sendSystemMessage(Component.literal("Am ucis " + victims.size() + " monstri pe 16x16 chunk-uri.")
+                              .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+                  });
+                  ctx.get().setPacketHandled(true);
+              }
+          }
+          EOF
+
+          cat > $J/Dialogues.java <<'EOF'
+          package com.horror.monstervillager;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.world.entity.Entity;
+          import net.minecraftforge.event.entity.living.LivingEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import net.minecraftforge.registries.ForgeRegistries;
+
+          import java.util.HashMap;
+          import java.util.Map;
+          import java.util.UUID;
+
+          /** Replici diferite pentru fiecare mob: prins | izbit | tarat | final. */
+          @Mod.EventBusSubscriber(modid = MonsterMod.ID)
+          public class Dialogues {
+              private static final Map<String, String[]> LINES = new HashMap<>();
+              private static final Map<UUID, String> LAST = new HashMap<>();
+
+              private static void add(String mob, String grab, String slam, String drag, String end) {
+                  LINES.put(mob, new String[]{grab, slam, drag, end});
+              }
+
+              static {
+                  add("zombie", "Grrr... creieeer? NU, al meu nu!", "Mi-a cazut un brat!", "Eram deja mort, lasa-ma!", "Macar... de data asta... dorm.");
+                  add("husk", "Sunt uscat, nu ma strange!", "Ma fac praf la propriu!", "Nisipul meu drag...", "Intoarce-ma in desert...");
+                  add("drowned", "Glub! Am tridentul undeva!", "Mi-a iesit apa din urechi!", "Du-ma macar spre rau!", "Glub... glub...");
+                  add("skeleton", "Hei! Oasele mele!", "CRAC! Aia era coasta!", "Nu-mi ajung la arc!", "Ma demontez ca un puzzle...");
+                  add("stray", "Frigul meu nu te sperie?!", "M-am spart ca gheata!", "Sageti inghetate, ajutor!", "Ma topesc...");
+                  add("wither_skeleton", "Indraznesti, muritorule?!", "Sabia mea de piatra!", "Fortareata o sa afle!", "Nether... primeste-ma...");
+                  add("creeper", "Ssss... daca ma strangi, explodez!", "SSSS- au, mi-a trecut cheful!", "Nici macar nu pot sa sasai!", "Ssss... pfff.");
+                  add("spider", "Am opt picioare, fug cu toate!", "Acum am sapte picioare!", "Panza mea! Unde e panza?!", "Gata cu tesutul...");
+                  add("cave_spider", "Te musc! Te otravesc!", "Veninul meu s-a varsat!", "Mina mea intunecoasa...", "Sss... prea mic pentru asta...");
+                  add("enderman", "NU TE UITA LA MINE!", "De ce nu ma pot teleporta?!", "Blocul meu! Mi-am scapat blocul!", "Vwoop... adio...");
+                  add("witch", "Te blestem, urato!", "Potiunile mele s-au spart!", "Iti fac o vraja de negi!", "Cazanul... ramane... nespalat...");
+                  add("slime", "Blob?! BLOB!", "SPLOSH!", "Ma intind ca guma!", "Blub... plici.");
+                  add("magma_cube", "Frigi la maini, sa stii!", "PFSSS!", "Las urme de lava!", "Ma racesc...");
+                  add("blaze", "Am sa te prajesc!", "Mi-au sarit betele!", "Fumul meu... se stinge!", "Ultima scanteie...");
+                  add("ghast", "Uaaaa! Sunt prea mare!", "Buhuuu, m-a lovit!", "Plang cu lacrimi de ghast!", "Uaaa... aaa...");
+                  add("phantom", "Trebuia sa dormi, nu sa ma prinzi!", "Aripile mele!", "Eu zbor, nu ma tarasc!", "Noapte buna... pentru totdeauna.");
+                  add("pillager", "Capitane! Sunt atacat!", "Arbaleta mea!", "Incep un raid, iti promit!", "Steagul... duceti steagul...");
+                  add("vindicator", "Te tai cu toporul!", "Toporul meu a zburat!", "Johnny nu uita!", "Conacul meu...");
+                  add("evoker", "Vexi! VEXI! Unde sunteti?!", "Coltii magici n-au mers!", "Am un totem, parca...", "Nu... mai aveam vraji...");
+                  add("piglin", "Iti dau aur, lasa-ma!", "Au, ratul meu!", "Aurul meu cade pe jos!", "Oink... ce pierdere...");
+                  add("zombified_piglin", "Fratilor, pe el!", "Jumatatea buna ma doare!", "Sabia mea de aur!", "Grohh...");
+                  add("hoglin", "GROOH! Te iau in colti!", "Coltii mei!", "Padurea stacojie ma asteapta!", "Grooh...");
+                  add("villager", "Hmm?! Esti ruda cu mine?!", "Hrrm! Fara reduceri pentru tine!", "Golem! GOLEM!", "Toate smaraldele... pentru nimic...");
+                  add("wandering_trader", "Am oferte! Nu vrei oferte?!", "Lamele mele!", "Iti dau un cactus gratis!", "Stoc... epuizat...");
+                  add("iron_golem", "APARAT SATUL. EROARE!", "FIER INDOIT.", "PUTERE IN SCADERE.", "SATUL... FARA... PAZNIC...");
+                  add("snow_golem", "Am bulgari si nu mi-e frica!", "Mi-a zburat dovleacul!", "Las dara de zapada!", "Ma topesc...");
+                  add("warden", "*bataie de inima furioasa*", "*urlet care zguduie pamantul*", "*adulmeca disperat*", "*inima se opreste*");
+                  add("pig", "GUIIIT! Nu sunt friptura!", "Guit guit, spatele!", "Aveam un morcov de terminat!", "Oink...");
+                  add("cow", "Muuu?! Ce-am facut?!", "MUUU! Laptele s-a facut frisca!", "Vreau inapoi la iarba!", "Muu...");
+                  add("sheep", "Beee! Lasa-mi lana!", "Beeee! M-am ciufulit!", "Turma mea ma cauta!", "Bee...");
+                  add("chicken", "COTCODAC! Ouale mele!", "Mi-au zburat penele!", "Dau din aripi degeaba!", "Cot... cot...");
+                  add("wolf", "Grrr! Te musc de glezna!", "Schelaaau!", "Haita mea te va gasi!", "Auuuuu...");
+                  add("cat", "MIAU! Am noua vieti!", "Fsss! Asta a fost a doua viata!", "Ma zgarii pe toti!", "Mai am opt... sau nu?");
+                  add("horse", "Nihaha! Nu ma lega!", "Potcoava mea!", "Eu trebuia sa galopez!", "Nihh...");
+                  add("player", "STAI! Sunt jucator, nu mob!", "Ecranul meu tremura!", "Ma prind de orice bloc!", "Respawn, vin!");
+                  add("monster_villager", "Tu?! Un frate de-al meu?!", "Lovesti exact ca tata!", "Satul asta e al meu!", "Se va ridica altul...");
+              }
+
+              /** Ce ii raspunde monstrul fiecarui mob: la inceput | la final. */
+              private static final Map<String, String[]> TAUNTS = new HashMap<>();
+
+              private static void taunt(String mob, String start, String end) {
+                  TAUNTS.put(mob, new String[]{start, end});
+              }
+
+              static {
+                  taunt("zombie", "Creierul tau? Nici nu l-am gasit.", "Acum chiar ca esti mort.");
+                  taunt("husk", "Te scutur de nisip imediat.", "Praf erai, praf ramai.");
+                  taunt("drowned", "Iti storc toata apa din tine.", "Inapoi la fund... de composter.");
+                  taunt("skeleton", "Oase! Bune de ingrasamant.", "Faina de oase, gratis.");
+                  taunt("stray", "Frigul tau? Eu sunt mai rece.", "S-a spart gheata.");
+                  taunt("wither_skeleton", "Aici nu esti in fortareata ta.", "Nether-ul nu te mai primeste.");
+                  taunt("creeper", "Explodeaza. Te provoc.", "Niciun bum. Ce dezamagire.");
+                  taunt("spider", "Opt picioare, zero scapare.", "Iti mai tes eu o panza? Nu.");
+                  taunt("cave_spider", "Muscatura aia m-a gadilat.", "Mic, otravit si compostat.");
+                  taunt("enderman", "Ma uit la tine. SI CE?", "Teleporteaza-te acum, daca poti.");
+                  taunt("witch", "Blestemele sunt treaba MEA.", "Vraja ta a expirat.");
+                  taunt("slime", "Te fac gem.", "Din tine ies doar bilute.");
+                  taunt("magma_cube", "Frigi? Eu ard de nervi.", "S-a racit supa.");
+                  taunt("blaze", "Te sting ca pe o lumanare.", "Raman betele. Multumesc.");
+                  taunt("ghast", "Mare, dar incapi. Te indes.", "Gata cu plansul.");
+                  taunt("phantom", "Azi NU dorm si TU nu zbori.", "Aterizare fortata.");
+                  taunt("pillager", "Ai atacat satul gresit.", "Raidul tau se incheie aici.");
+                  taunt("vindicator", "Toporul nu te ajuta.", "Johnny a plecat acasa.");
+                  taunt("evoker", "Cheama-ti vexii, ii iau si pe ei.", "Totemul tau nu a venit.");
+                  taunt("piglin", "Tine-ti aurul, vreau pumni.", "Schimb incheiat.");
+                  taunt("zombified_piglin", "Cheama-ti fratii, am maini destule.", "Liniste in turma.");
+                  taunt("hoglin", "Coltii aia sunt de jucarie.", "Slanina de Nether.");
+                  taunt("villager", "Ruda? Eu am iesit din cosciug, tu din pat.", "Pret final: tu.");
+                  taunt("wandering_trader", "Nu cumpar nimic.", "Magazin inchis.");
+                  taunt("iron_golem", "Paznic? Pe tine cine te pazeste?", "Fier vechi la reciclat.");
+                  taunt("snow_golem", "Un om de zapada curajos.", "A venit primavara.");
+                  taunt("warden", "Ma auzi bine? PERFECT.", "Liniste. In sfarsit.");
+                  taunt("pig", "Vino, purcelus.", "Fara friptura, doar compost.");
+                  taunt("cow", "Mugi cat vrei.", "Iaurt de composter.");
+                  taunt("sheep", "Azi te tund eu.", "Pulover gata.");
+                  taunt("chicken", "Cotcodac si tie.", "Omleta amanata.");
+                  taunt("wolf", "Haita ta e urmatoarea.", "Culcat. Definitiv.");
+                  taunt("cat", "Noua vieti? Am timp.", "Numaratoarea s-a terminat.");
+                  taunt("horse", "Azi galopezi in composter.", "Cursa s-a incheiat.");
+                  taunt("player", "Toti zic ca sunt jucatori.", "Apasa Respawn.");
+                  taunt("monster_villager", "Exista un singur monstru aici: EU.", "Impostorul a fost eliminat.");
+              }
+
+              @SubscribeEvent
+              public static void tick(LivingEvent.LivingTickEvent e) {
+                  if (!(e.getEntity() instanceof StalkerEntity s) || !(s.level() instanceof ServerLevel level)) return;
+                  if (!s.isActive()) {
+                      LAST.remove(s.getUUID());
+                      return;
+                  }
+                  int index = switch (s.phase().name()) {
+                      case "GRAB" -> 0;
+                      case "SLAM" -> 1;
+                      case "DRAG" -> 2;
+                      case "PUNCH1" -> 3;
+                      default -> -1;
+                  };
+                  if (index < 0) return;
+                  Entity victim = level.getEntity(s.victimId());
+                  // la atacul cu 6 maini vorbeste de fiecare data alta victima
+                  if (s.isMulti() && !s.getPassengers().isEmpty()) {
+                      victim = s.getPassengers().get(index % s.getPassengers().size());
+                  }
+                  if (victim == null) return;
+                  String key = victim.getId() + ":" + index;
+                  if (key.equals(LAST.put(s.getUUID(), key))) return;
+
+                  var id = ForgeRegistries.ENTITY_TYPES.getKey(victim.getType());
+                  String type = id == null ? "" : id.getPath();
+                  String name = victim.getName().getString();
+                  String[] lines = LINES.get(type);
+                  String line;
+                  if (lines != null) {
+                      line = lines[index];
+                  } else {
+                      String[][] other = {
+                              {"Eu, %s, nu meritam asta!", "%s zice: AU!", "Nimeni nu taraste un %s!", "Asa se termina un %s..."},
+                              {"Departe de %s, creatura!", "Ai turtit un %s!", "Un %s cere ajutor!", "Ultimul cuvant de %s..."},
+                              {"De ce tocmai un %s?!", "Oasele de %s trosnesc!", "%s se zbate cu disperare!", "Tineti minte: %s a fost aici..."}
+                      };
+                      line = String.format(other[Math.floorMod(type.hashCode(), other.length)][index], name);
+                  }
+                  say(level, s, name, ChatFormatting.YELLOW, line);
+
+                  if (index == 0 || index == 3 || (index == 1 && s.isMulti())) {
+                      String[] taunts = TAUNTS.get(type);
+                      int end = index == 3 ? 1 : 0;
+                      String answer = taunts != null ? taunts[end]
+                              : String.format(end == 0 ? "Un %s? Ai ales ziua gresita." : "Adio, %s.", name);
+                      say(level, s, "Monster Villager", ChatFormatting.RED, answer);
+                  }
+              }
+
+              private static void say(ServerLevel level, StalkerEntity s, String who, ChatFormatting color, String text) {
+                  Component message = Component.literal("<" + who + "> ").withStyle(color)
+                          .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
+                  ServerPlayer owner = s.owner();
+                  for (ServerPlayer p : level.players()) {
+                      if (p != owner && p.distanceToSqr(s) >= 32 * 32) continue;
+                      p.sendSystemMessage(message);
+                      if (p == owner) Net.send(p, new Net.LogMsg(message));
+                  }
+              }
+          }
+          EOF
+
+          cat > extend.py <<'PY'
+          import re
+
+          PATH = 'src/main/java/com/horror/monstervillager/client/CommandScreen.java'
+          src = open(PATH, encoding='utf-8').read()
+
+          def swap(old, new):
+              global src
+              pattern = r'\s*'.join(re.escape(part) for part in old.split())
+              src, n = re.subn(pattern, lambda m: new, src, count=1)
+              if n != 1:
+                  raise SystemExit('Nu am gasit in CommandScreen: ' + old)
+
+          swap('package com.horror.monstervillager.client;',
+               'package com.horror.monstervillager.client;\n\nimport com.horror.monstervillager.Extra;')
+
+          swap('String[] tabs = {"Comenzi", "Actiuni", "Tinte"};',
+               'String[] tabs = {"Cmd", "Actiuni", "Tinte", "Magie", "Lume", "Mobi", "Iteme"};')
+          swap('for (int i = 0; i < 3; i++) { int index = i; Button b = button(tabs[i], left + 8 + i * 102, top + 30, 100,',
+               'for (int i = 0; i < tabs.length; i++) {\n int index = i;\n Button b = button(tabs[i], left + 7 + i * 44, top + 30, 43,')
+          swap('else targetTab();', 'else if (tab == 2) targetTab();\n else extraTab();')
+
+          swap('top + 201, 200,', 'top + 201, 90,')
+          swap('button("Goleste", left + 212, top + 201, 100, () -> { selected.clear(); rebuildWidgets(); });',
+               'button("Goleste", left + 100, top + 201, 54, () -> { selected.clear(); rebuildWidgets(); });\n'
+               '        button("\u00a7cUCIDE TOT 16x16 CHUNKS", left + 156, top + 201, 156, () -> {\n'
+               '            Extra.killAll(state.monster());\n'
+               '            onClose();\n'
+               '        });')
+
+          swap('} else { g.drawCenteredString(font, "Bifeaza',
+               '} else if (tab > 2) {\n drawLog(g, top + 150, top + H - 6);\n } else {\n g.drawCenteredString(font, "Bifeaza')
+
+          METHOD = r'''private void extraTab() {
+                  String[][][] pages = {
+                      { // Magie
+                          {"Viteza", "effect give @s speed 600 3"}, {"Saritura", "effect give @s jump_boost 600 3"},
+                          {"Putere", "effect give @s strength 600 4"}, {"Rezistenta", "effect give @s resistance 600 4"},
+                          {"Antifoc", "effect give @s fire_resistance 600"}, {"Apa", "effect give @s water_breathing 600"},
+                          {"Noaptea vad", "effect give @s night_vision 600"}, {"Invizibil", "effect give @s invisibility 600"},
+                          {"Regenerare", "effect give @s regeneration 600 3"}, {"Vieti +", "effect give @s health_boost 600 4"},
+                          {"Satul", "effect give @s saturation 10 10"}, {"Lin jos", "effect give @s slow_falling 600"},
+                          {"Miner rapid", "effect give @s haste 600 3"}, {"Erou sat", "effect give @s hero_of_the_village 600 4"},
+                          {"Nivel +30", "experience add @s 30 levels"}, {"Sterge tot", "effect clear @s"}
+                      },
+                      { // Lume
+                          {"Rasarit", "time set 23000"}, {"Amiaza", "time set noon"},
+                          {"Apus", "time set 12000"}, {"Miezul nopt", "time set midnight"},
+                          {"Ploaie", "weather rain"}, {"Senin", "weather clear"},
+                          {"Stop timp", "gamerule doDaylightCycle false"}, {"Porneste", "gamerule doDaylightCycle true"},
+                          {"Pastrez inv", "gamerule keepInventory true"}, {"Fara grief", "gamerule mobGriefing false"},
+                          {"Pasnic", "difficulty peaceful"}, {"Greu", "difficulty hard"},
+                          {"Fulger", "execute at @s run summon lightning_bolt ^ ^ ^8"}, {"Spectator", "gamemode spectator"},
+                          {"Acasa", "execute at @s run setworldspawn ~ ~ ~"}, {"Seed", "seed"}
+                      },
+                      { // Mobi
+                          {"Lup", "execute at @s run summon wolf ^ ^ ^3"}, {"Pisica", "execute at @s run summon cat ^ ^ ^3"},
+                          {"Cal", "execute at @s run summon horse ^ ^ ^3 {Tame:1b}"}, {"Golem", "execute at @s run summon iron_golem ^ ^ ^4"},
+                          {"Satean", "execute at @s run summon villager ^ ^ ^3"}, {"Negustor", "execute at @s run summon wandering_trader ^ ^ ^3"},
+                          {"Vaca", "execute at @s run summon cow ^ ^ ^3"}, {"Axolotl", "execute at @s run summon axolotl ^ ^ ^3"},
+                          {"Zombie", "execute at @s run summon zombie ^ ^ ^6"}, {"Schelet", "execute at @s run summon skeleton ^ ^ ^6"},
+                          {"Creeper", "execute at @s run summon creeper ^ ^ ^8"}, {"Enderman", "execute at @s run summon enderman ^ ^ ^8"},
+                          {"Vrajitoare", "execute at @s run summon witch ^ ^ ^8"}, {"Wither", "execute at @s run summon wither ^ ^4 ^14"},
+                          {"Warden", "execute at @s run summon warden ^ ^ ^12"}, {"Monstru", "execute at @s run summon monstervillager:monster_villager ^ ^ ^6"}
+                      },
+                      { // Iteme
+                          {"Diamante", "give @s diamond 64"}, {"Netherite", "give @s netherite_ingot 64"},
+                          {"Sabie OP", "give @s netherite_sword{Enchantments:[{id:sharpness,lvl:10s},{id:looting,lvl:5s}]}"},
+                          {"Tarnacop OP", "give @s netherite_pickaxe{Enchantments:[{id:efficiency,lvl:10s},{id:fortune,lvl:5s}]}"},
+                          {"Arc OP", "give @s bow{Enchantments:[{id:power,lvl:10s},{id:infinity,lvl:1s}]}"}, {"Sageti", "give @s arrow 64"},
+                          {"Elytra", "give @s elytra"}, {"Rachete", "give @s firework_rocket 64"},
+                          {"Totem", "give @s totem_of_undying"}, {"Mar magic", "give @s enchanted_golden_apple 16"},
+                          {"Friptura", "give @s cooked_beef 64"}, {"Perle", "give @s ender_pearl 16"},
+                          {"TNT", "give @s tnt 64"}, {"Cufar ender", "give @s ender_chest"},
+                          {"Cmd block", "give @s command_block"}, {"Balise", "give @s beacon"}
+                      }
+                  };
+                  String[][] page = pages[tab - 3];
+                  for (int i = 0; i < page.length; i++) {
+                      String cmd = page[i][1];
+                      button(page[i][0], left + 8 + (i % 4) * 77, top + 56 + (i / 4) * 22, 74, () -> send(Net.Action.COMMAND, cmd, 0));
+                  }
+              }
+
+              '''
+          swap('private void actionTab() {', METHOD + 'private void actionTab() {')
+          open(PATH, 'w', encoding='utf-8').write(src)
+
+          # opreste dialogurile vechi, identice pentru toti (le inlocuieste Dialogues.java)
+          PATH = 'src/main/java/com/horror/monstervillager/StalkerEntity.java'
+          src = open(PATH, encoding='utf-8').read()
+          swap('private void quarrel() {',
+               'private void quarrel() {\n        if (true) return; // inlocuit de Dialogues')
+          open(PATH, 'w', encoding='utf-8').write(src)
+          print('Extindere aplicata')
+          PY
+          python3 extend.py
+
       - name: Compilare mod
         run: |
           cd mod
