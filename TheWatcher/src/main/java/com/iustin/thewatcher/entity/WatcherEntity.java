@@ -21,7 +21,9 @@ import org.slf4j.Logger;
 
 public final class WatcherEntity extends Monster {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String NEXT_ENCOUNTER_EVALUATION_KEY = "next_encounter_evaluation";
     private final WatcherAiController aiController = new WatcherAiController();
+    private long nextEncounterEvaluationGameTime;
 
     public WatcherEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
@@ -63,12 +65,29 @@ public final class WatcherEntity extends Monster {
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         aiController.save(tag);
+        tag.putLong(NEXT_ENCOUNTER_EVALUATION_KEY, nextEncounterEvaluationGameTime);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        aiController.load(tag, level().getGameTime());
+        long currentGameTime = level().getGameTime();
+        aiController.load(tag, currentGameTime);
+        long persistedEvaluation = tag.getLong(NEXT_ENCOUNTER_EVALUATION_KEY);
+        nextEncounterEvaluationGameTime = persistedEvaluation < currentGameTime
+                ? currentGameTime
+                : persistedEvaluation;
+    }
+
+    public long getNextEncounterEvaluationGameTime() {
+        return nextEncounterEvaluationGameTime;
+    }
+
+    public void setNextEncounterEvaluationGameTime(long gameTime) {
+        if (gameTime < 0L) {
+            throw new IllegalArgumentException("Encounter evaluation game time must not be negative.");
+        }
+        nextEncounterEvaluationGameTime = gameTime;
     }
 
     public boolean administratorOverride(ServerPlayer actor, WatcherState state, long gameTime) {
