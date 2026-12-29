@@ -107,7 +107,7 @@ public final class PlayerBehaviorSensors {
             String detail
     ) {
         PlayerMemoryService.record(
-                player.server,
+                player.serverLevel().getServer(),
                 player.getUUID(),
                 type,
                 player.serverLevel().dimension().location(),
