@@ -47,7 +47,10 @@ public final class WatcherAiStateMachine {
         if (gameTime < lastTransitionGameTime) {
             throw new IllegalArgumentException("Game time cannot move backwards.");
         }
-        if (!canTransitionTo(nextState)) {
+        if (reason != TransitionReason.ADMIN_OVERRIDE && !canTransitionTo(nextState)) {
+            return Optional.empty();
+        }
+        if (nextState == currentState) {
             return Optional.empty();
         }
 

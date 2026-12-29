@@ -68,7 +68,7 @@ The pure target selector applies the approved precedence in one pass over online
 
 Offline players are absent from the candidate snapshot. Candidates in other dimensions are temporarily excluded; no cross-dimension teleport is initiated by target selection. Eligibility and GameMode policy are supplied by the server-side candidate builder, not trusted from client packets.
 
-The AI state machine uses an explicit transition graph. Each accepted transition records source state, destination state, reason, and server game time. Illegal transitions and backwards game-time values are rejected. Admin override is represented as a transition reason; permission enforcement belongs to the admin service.
+The AI state machine uses an explicit transition graph. Each accepted transition records source state, destination state, reason, and server game time. Illegal transitions and backwards game-time values are rejected. The ADMIN_OVERRIDE transition reason bypasses the normal graph; the admin service must enforce OP4/permission checks before it can request this transition.
 
 ## 8. AI and performance
 
@@ -76,7 +76,7 @@ AI transitions are represented as explicit state + transition reason + timestamp
 
 ## 9. Fear and memory persistence
 
-Player records use UUID keys and schema versions. Fear is bounded to the configured range and does not change while the player is offline. Memory retention is independent of audit and history retention. Invalid records are rejected/quarantined with diagnostics rather than silently trusted.
+Player Fear is stored in a separate Overworld SavedData file, keyed by player UUID. The persisted value is bounded to the supported storage range, while the active FearLevel uses the configured maximum. Offline players have no update/decay task, so their Fear remains unchanged. Zero-valued entries are removed to bound storage growth. Behavior memory will use its own schema and configurable retention policy.
 
 ## 10. GameMode ownership
 

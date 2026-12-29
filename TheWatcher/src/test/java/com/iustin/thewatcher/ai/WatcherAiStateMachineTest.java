@@ -43,6 +43,18 @@ class WatcherAiStateMachineTest {
     }
 
     @Test
+    void administratorOverrideCanForceAState() {
+        WatcherAiStateMachine machine = new WatcherAiStateMachine();
+
+        assertTrue(machine.transitionTo(
+                WatcherState.ATTACK,
+                TransitionReason.ADMIN_OVERRIDE,
+                10L
+        ).isPresent());
+        assertEquals(WatcherState.ATTACK, machine.currentState());
+    }
+
+    @Test
     void rejectsTimeMovingBackwards() {
         WatcherAiStateMachine machine = new WatcherAiStateMachine();
         machine.transitionTo(WatcherState.OBSERVATION, TransitionReason.SPAWNED, 50L);

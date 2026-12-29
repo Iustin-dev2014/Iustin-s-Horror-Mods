@@ -16,17 +16,20 @@ The approved feature set is delivered in independently testable vertical slices.
 - [x] Global canonical Watcher UUID shared across dimensions.
 - [x] Duplicate Watcher rejection on entity join.
 - [x] Canonical lease release for killed/discarded entities.
-- [x] Persistence and lease unit tests.
-- [ ] Persistent per-player Fear and behavior memory.
+- [x] Persistent per-player Fear keyed by UUID.
+- [x] Fear values frozen while offline (no offline decay/update path).
+- [x] Persistence, lease, and Fear unit tests.
+- [ ] Persistent player behavior memory.
 - [ ] Recovery journal for GameMode and world mutations.
 
 ## Phase 2 — Encounter and AI
 - [x] Pure deterministic target selection: administrator, adaptive score, Fear fallback.
 - [x] Target candidates filtered by eligibility and Watcher dimension.
 - [x] Explicit AI state transition graph with transition reasons and game-time validation.
+- [x] Explicit administrator state override transition path.
 - [ ] Runtime player snapshot collection and target assignment.
 - [ ] Perception sensors and adaptive tick scheduler.
-- [ ] AI state persistence and admin override integration.
+- [ ] AI state persistence and admin override permission integration.
 
 ## Phase 3 — Horror gameplay
 - Fear progression and HUD synchronization.
