@@ -3311,28 +3311,29 @@ jobs:
                           legR.xRot = -0.25F - Choreo.key(t, 20, 0, Choreo.HIT2, 0.5F, 44, 0);
                       }
                       case DEVOUR_GRAB -> {
-                          monster.y = Choreo.key(t, 0, 1.5F, 10, 4.5F, 22, 3.2F, 34, 1.1F, 42, 0.5F);
-                          monster.z = Choreo.key(t, 0, 0F, 14, -2F, 30, -1F, 42, 0F);
-                          torso.xRot = Choreo.key(t, 0, -0.15F, 16, -0.8F, 30, 0.45F, 42, 0.1F);
-                          aim(armR, foreR, feet, Choreo.key(t, 0, 0.2F, 12, 1F, 30, 1F, 42, 0.5F));
+                          // Se apleaca si prinde victima intr-o singura miscare fluida.
+                          monster.y = Choreo.key(t, 0, 0F, 10, -0.8F, 22, -1.35F, 34, -0.45F, 42, 0F);
+                          monster.z = Choreo.key(t, 0, 0F, 12, 0.9F, 30, -0.35F, 42, 0F);
+                          torso.xRot = Choreo.key(t, 0, 0F, 12, -0.18F, 28, 0.12F, 42, 0F);
+                          aim(armR, foreR, feet, Choreo.key(t, 0, 0.2F, 12, 1F, 30, 1F, 42, 0.55F));
                           aim(armL, foreL, new float[]{feet[0] + 0.2F, feet[1] + 0.2F, -feet[2]}, 1F);
-                          head.xRot = Choreo.key(t, 0, 0.3F, 12, -0.8F, 25, -1.1F, 42, -0.55F);
-                          jaw.xRot = Choreo.key(t, 0, 0.2F, 12, 1.25F, 26, 1.55F, 42, 1.1F);
+                          head.xRot = Choreo.key(t, 0, 0.1F, 12, -0.35F, 25, -0.55F, 42, -0.25F);
+                          jaw.xRot = Choreo.key(t, 0, 0.1F, 12, 0.75F, 26, 1.0F, 42, 0.65F);
                       }
                       case DEVOUR -> {
-                          float chew = Math.abs(Mth.sin(t * 0.58F));
-                          monster.y = -1.5F + Mth.sin(t * 0.34F) * 0.18F;
-                          monster.z = Mth.sin(t * 0.24F) * 0.18F;
-                          torso.xScale = 1.18F + chew * 0.06F;
-                          torso.xRot = -0.22F + Mth.sin(t * 0.58F) * 0.12F;
-                          head.xRot = -0.55F + Mth.sin(t * 0.58F) * 0.14F;
-                          head.zRot = Mth.sin(t * 0.31F) * 0.12F;
-                          jaw.xRot = 0.55F + chew * 0.95F;
-                          armR.zRot = 0.95F + chew * 0.12F;
-                          armL.zRot = -0.95F - chew * 0.12F;
-                          armR.xRot = -0.5F + Mth.sin(t * 0.58F) * 0.18F;
-                          armL.xRot = -0.5F - Mth.sin(t * 0.58F) * 0.18F;
-                          foreR.xRot = foreL.xRot = -0.75F;
+                          float chew = Math.abs(Mth.sin(t * 0.42F));
+                          monster.y = -0.35F + Mth.sin(t * 0.25F) * 0.08F;
+                          monster.z = Mth.sin(t * 0.18F) * 0.05F;
+                          torso.xScale = 1.05F + chew * 0.025F;
+                          torso.xRot = -0.08F + Mth.sin(t * 0.42F) * 0.05F;
+                          head.xRot = -0.25F + Mth.sin(t * 0.42F) * 0.07F;
+                          head.zRot = Mth.sin(t * 0.22F) * 0.04F;
+                          jaw.xRot = 0.3F + chew * 0.45F;
+                          armR.zRot = 0.62F + chew * 0.05F;
+                          armL.zRot = -0.62F - chew * 0.05F;
+                          armR.xRot = -0.28F + Mth.sin(t * 0.42F) * 0.06F;
+                          armL.xRot = -0.28F - Mth.sin(t * 0.42F) * 0.06F;
+                          foreR.xRot = foreL.xRot = -0.35F;
                       }
                       case SPIT -> {
                           head.xRot = Choreo.key(t, 0, -0.7F, 7, 0.8F, 14, -0.2F, 38, 0.1F);
