@@ -4166,7 +4166,6 @@ jobs:
           import net.minecraft.client.model.geom.ModelLayers;
           import net.minecraft.client.renderer.RenderType;
           import net.minecraft.client.renderer.texture.OverlayTexture;
-          import net.minecraft.client.resources.PlayerSkin;
           import net.minecraft.core.BlockPos;
           import net.minecraft.nbt.CompoundTag;
           import net.minecraft.nbt.NbtUtils;
@@ -4224,14 +4223,11 @@ jobs:
                   }
 
                   Minecraft minecraft = Minecraft.getInstance();
-                  PlayerSkin skin = minecraft.getSkinManager().getInsecureSkin(profile);
+                  ResourceLocation skinTexture = minecraft.getSkinManager().getInsecureSkinLocation(profile);
                   CachedModel cached = MODELS.get(stand);
-                  if (cached == null || !cached.profileId.equals(profile.getId())
-                          || cached.slim != (skin.model() == PlayerSkin.Model.SLIM)) {
-                      boolean slim = skin.model() == PlayerSkin.Model.SLIM;
-                      cached = new CachedModel(profile.getId(), slim,
-                              new PlayerModel<>(minecraft.getEntityModels().bakeLayer(
-                                      slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), slim));
+                  if (cached == null || !cached.profileId.equals(profile.getId())) {
+                      cached = new CachedModel(profile.getId(),
+                              new PlayerModel<>(minecraft.getEntityModels().bakeLayer(ModelLayers.PLAYER), false));
                       MODELS.put(stand, cached);
                   }
 
@@ -4260,13 +4256,13 @@ jobs:
                   pose.translate(0D, -0.72D, 0D);
                   pose.scale(0.94F, 0.94F, 0.94F);
                   VertexConsumer consumer = event.getMultiBufferSource().getBuffer(
-                          RenderType.entityCutoutNoCull(skin.texture()));
+                          RenderType.entityCutoutNoCull(skinTexture));
                   model.renderToBuffer(pose, consumer, event.getPackedLight(),
                           OverlayTexture.NO_OVERLAY, 1F, 1F, 1F, 1F);
                   pose.popPose();
               }
 
-              private record CachedModel(UUID profileId, boolean slim, PlayerModel<?> model) {
+              private record CachedModel(UUID profileId, PlayerModel<?> model) {
               }
           }
           EOF
