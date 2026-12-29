@@ -542,7 +542,34 @@ jobs:
 
           /** Tastele de zbor, scrise doar de client (zborul este calculat de client). */
           public final class Controls {
-              public static boolean up, down, boost;
+              private static final State NONE = new State(false, false, false);
+              private static final java.util.Map<java.util.UUID, State> SERVER = new java.util.HashMap<>();
+              private static State local = NONE;
+
+              private Controls() { }
+
+              public record State(boolean up, boolean down, boolean boost) { }
+
+              public static void setLocal(State state) {
+                  local = state == null ? NONE : state;
+              }
+
+              public static State local() {
+                  return local;
+              }
+
+              public static void set(java.util.UUID player, State state) {
+                  if (state == null || state.equals(NONE)) SERVER.remove(player);
+                  else SERVER.put(player, state);
+              }
+
+              public static State forPlayer(java.util.UUID player) {
+                  return SERVER.getOrDefault(player, NONE);
+              }
+
+              public static void clear(java.util.UUID player) {
+                  SERVER.remove(player);
+              }
           }
           EOF
 
@@ -567,7 +594,7 @@ jobs:
           import java.util.function.Supplier;
 
           public class Net {
-              private static final String VERSION = "3";
+              private static final String VERSION = "4";
               public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
                       new ResourceLocation(MonsterMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -590,6 +617,33 @@ jobs:
                       ctx.get().enqueueWork(() -> {
                           ServerPlayer sender = ctx.get().getSender();
                           if (sender != null) Pet.handle(sender, m);
+                      });
+                      ctx.get().setPacketHandled(true);
+                  }
+              }
+
+              public record ControlMsg(boolean up, boolean down, boolean boost) {
+                  static void write(ControlMsg m, FriendlyByteBuf b) {
+                      b.writeBoolean(m.up());
+                      b.writeBoolean(m.down());
+                      b.writeBoolean(m.boost());
+                  }
+
+                  static ControlMsg read(FriendlyByteBuf b) {
+                      return new ControlMsg(b.readBoolean(), b.readBoolean(), b.readBoolean());
+                  }
+
+                  static void handle(ControlMsg m, Supplier<NetworkEvent.Context> ctx) {
+                      ctx.get().enqueueWork(() -> {
+                          ServerPlayer sender = ctx.get().getSender();
+                          if (sender == null) return;
+                          if (sender.getVehicle() instanceof StalkerEntity stalker
+                                  && stalker.getControllingPassenger() == sender
+                                  && stalker.isGuardian() && stalker.isOwner(sender)) {
+                              Controls.set(sender.getUUID(), new Controls.State(m.up(), m.down(), m.boost()));
+                          } else {
+                              Controls.clear(sender.getUUID());
+                          }
                       });
                       ctx.get().setPacketHandled(true);
                   }
@@ -632,6 +686,8 @@ jobs:
                           Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                   CHANNEL.registerMessage(2, LogMsg.class, LogMsg::write, LogMsg::read, LogMsg::handle,
                           Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+                  CHANNEL.registerMessage(3, ControlMsg.class, ControlMsg::write, ControlMsg::read, ControlMsg::handle,
+                          Optional.of(NetworkDirection.PLAY_TO_SERVER));
               }
 
               public static void send(ServerPlayer p, Object msg) {
@@ -882,6 +938,7 @@ jobs:
 
               @SubscribeEvent
               public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
+                  if (e.getEntity() instanceof ServerPlayer player) Controls.clear(player.getUUID());
                   if (e.getEntity().getVehicle() instanceof StalkerEntity s) {
                       if (s.isActive()) s.abort();
                       else e.getEntity().stopRiding();
@@ -1773,7 +1830,10 @@ jobs:
                           if (t == Choreo.SLAM1 - 5 || t == Choreo.SLAM2 - 5) sound(SoundEvents.PLAYER_ATTACK_SWEEP, 2F, 0.4F);
                       }
                       case REGRAB -> {
-                          if (t == 1) planDrag(level);
+                          if (t == 1 && !planDrag(level)) {
+                              abort();
+                              return;
+                          }
                           entityData.set(FACING, Mth.rotLerp(Choreo.key(t, 4, 0F, 28, 1F), turnFrom, turnTo));
                       }
                       case DRAG -> drag(level, t);
@@ -1875,11 +1935,18 @@ jobs:
               }
 
               private boolean freeSpot(ServerLevel level, BlockPos pos) {
-                  return level.hasChunkAt(pos)
-                          && level.getBlockState(pos).canBeReplaced()
-                          && level.getBlockState(pos.above()).canBeReplaced()
-                          && level.getBlockState(pos.above(2)).canBeReplaced()
-                          && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
+                  if (pos.getY() <= level.getMinBuildHeight()
+                          || pos.getY() + 2 >= level.getMaxBuildHeight()
+                          || !level.hasChunkAt(pos)) {
+                      return false;
+                  }
+                  BlockPos above = pos.above();
+                  BlockPos aboveTwo = pos.above(2);
+                  BlockPos below = pos.below();
+                  return level.getBlockState(pos).canBeReplaced()
+                          && level.getBlockState(above).canBeReplaced()
+                          && level.getBlockState(aboveTwo).canBeReplaced()
+                          && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP);
               }
 
               private BlockPos findBin(ServerLevel level) {
@@ -1910,18 +1977,29 @@ jobs:
                           }
                       }
                   }
-                  return BlockPos.containing(position().subtract(forwardVec().scale(3)));
+                  return null;
               }
 
-              private void planDrag(ServerLevel level) {
+              private boolean planDrag(ServerLevel level) {
                   bin = findBin(level);
                   if (bin != null) {
                       binOriginal = level.getBlockState(bin);
                       level.setBlockAndUpdate(bin, Blocks.COMPOSTER.defaultBlockState());
                   } else {
                       bin = newBinSpot(level);
+                      if (bin == null) return false;
                       binOriginal = level.getBlockState(bin);
+                      if (!binOriginal.canBeReplaced()) {
+                          bin = null;
+                          binOriginal = null;
+                          return false;
+                      }
                       level.setBlockAndUpdate(bin, Blocks.COMPOSTER.defaultBlockState());
+                      if (!level.getBlockState(bin).is(Blocks.COMPOSTER)) {
+                          bin = null;
+                          binOriginal = null;
+                          return false;
+                      }
                       Vec3 c = Vec3.atCenterOf(bin);
                       burst(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, c, 20, 0.4);
                       burst(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()), c, 120, 0.7);
@@ -1938,6 +2016,7 @@ jobs:
                   dragLength = Math.max(20, (int) (dragFrom.distanceTo(dragTo) / 0.17));
                   turnFrom = facing();
                   turnTo = yawOf(dx, dz);
+                  return true;
               }
 
               private void drag(ServerLevel level, int t) {
@@ -2181,10 +2260,12 @@ jobs:
               private void fly(Player rider, Vec3 input) {
                   Vec3 look = rider.getLookAngle();
                   Vec3 left = new Vec3(look.z, 0, -look.x).normalize();
-                  double speed = Controls.boost ? 1.4 : 0.6;
+                  Controls.State controls = level().isClientSide
+                          ? Controls.local() : Controls.forPlayer(rider.getUUID());
+                  double speed = controls.boost() ? 1.4 : 0.6;
                   Vec3 wanted = look.scale(input.z).add(left.scale(input.x * 0.7)).scale(speed);
-                  if (Controls.up) wanted = wanted.add(0, 0.5, 0);
-                  if (Controls.down) wanted = wanted.add(0, -0.5, 0);
+                  if (controls.up()) wanted = wanted.add(0, 0.5, 0);
+                  if (controls.down()) wanted = wanted.add(0, -0.5, 0);
                   Vec3 now = getDeltaMovement().lerp(wanted, 0.2);
                   setDeltaMovement(now);
                   move(MoverType.SELF, now);
@@ -3427,6 +3508,7 @@ jobs:
           @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT)
           public class ClientHooks {
               public static final List<Component> LOG = new ArrayList<>();
+              private static Controls.State lastSentControls = Controls.State.NONE;
 
               public static void open(Net.OpenMsg msg) {
                   Minecraft.getInstance().setScreen(new CommandScreen(msg));
@@ -3442,9 +3524,17 @@ jobs:
                   if (e.phase != TickEvent.Phase.END) return;
                   Minecraft mc = Minecraft.getInstance();
                   boolean playing = mc.player != null && mc.screen == null;
-                  Controls.up = playing && mc.options.keyJump.isDown();
-                  Controls.down = playing && ClientSetup.DOWN.isDown();
-                  Controls.boost = playing && mc.options.keySprint.isDown();
+                  boolean riding = playing && mc.player.getVehicle() instanceof StalkerEntity stalker
+                          && stalker.getControllingPassenger() == mc.player;
+                  Controls.State controls = new Controls.State(
+                          riding && mc.options.keyJump.isDown(),
+                          riding && ClientSetup.DOWN.isDown(),
+                          riding && mc.options.keySprint.isDown());
+                  Controls.setLocal(controls);
+                  if (!controls.equals(lastSentControls)) {
+                      Net.CHANNEL.sendToServer(new Net.ControlMsg(controls.up(), controls.down(), controls.boost()));
+                      lastSentControls = controls;
+                  }
                   while (ClientSetup.PANEL.consumeClick()) {
                       if (playing) Net.CHANNEL.sendToServer(new Net.ActionMsg(Net.Action.OPEN, Pet.none(), "", 0));
                   }
