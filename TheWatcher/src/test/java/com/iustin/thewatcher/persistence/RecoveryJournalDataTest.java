@@ -3,10 +3,8 @@ package com.iustin.thewatcher.persistence;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,8 +33,8 @@ class RecoveryJournalDataTest {
     void roundTripsBlockRecoveryIntentAndCopiesNbtPayloads() {
         RecoveryJournalData original = new RecoveryJournalData();
         UUID id = UUID.randomUUID();
-        CompoundTag originalState = NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState());
-        CompoundTag appliedState = NbtUtils.writeBlockState(Blocks.DIRT.defaultBlockState());
+        CompoundTag originalState = blockState("minecraft:stone");
+        CompoundTag appliedState = blockState("minecraft:dirt");
         original.addBlockEntry(
                 id,
                 new ResourceLocation("minecraft", "overworld"),
@@ -76,5 +74,11 @@ class RecoveryJournalDataTest {
                 IllegalStateException.class,
                 () -> data.addBlockEntry(UUID.randomUUID(), dimension, new BlockPos(0, 64, 0), state, state)
         );
+    }
+
+    private static CompoundTag blockState(String blockId) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("Name", blockId);
+        return tag;
     }
 }
