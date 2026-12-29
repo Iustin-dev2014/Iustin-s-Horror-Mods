@@ -3511,7 +3511,7 @@ jobs:
           @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT)
           public class ClientHooks {
               public static final List<Component> LOG = new ArrayList<>();
-              private static Controls.State lastSentControls = Controls.State.NONE;
+              private static Controls.State lastSentControls = Controls.NONE;
 
               public static void open(Net.OpenMsg msg) {
                   Minecraft.getInstance().setScreen(new CommandScreen(msg));
