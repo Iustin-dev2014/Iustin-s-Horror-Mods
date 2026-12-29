@@ -500,7 +500,7 @@ class Template:
             "blocks": List[Compound](self.blocks),
             "entities": List[Compound]([])
         })
-        nbtlib.File(root).save(TEMPLATE_DIR / f"{name}.nbt")
+        nbtlib.File(root).save(TEMPLATE_DIR / f"{name}.nbt", gzipped=True)
 
 def jigsaw_nbt(name, target, pool):
     return Compound({
