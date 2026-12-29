@@ -447,8 +447,7 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-          import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;          import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
           import net.minecraftforge.eventbus.api.IEventBus;
           import net.minecraftforge.fml.common.Mod;
           import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -707,8 +706,8 @@ jobs:
           public final class Choreo {
               public enum Phase {
                   NONE(0), TRANSFORM(50), GRAB(44), SLAM(70), REGRAB(30), DRAG(0), LIFT(36),
-                  TRIES(72), PUNCH1(36), PUNCH2(44), WEAPON_TRANSFORM(58), DEVOUR_GRAB(34),
-                  DEVOUR(48), SPIT(38), AFTER(60), COLLECT(0);
+                  TRIES(72), PUNCH1(36), PUNCH2(44), WEAPON_TRANSFORM(64), DEVOUR_GRAB(42),
+                  DEVOUR(78), SPIT(42), AFTER(60), COLLECT(0);
 
                   public final int length;
                   Phase(int length) { this.length = length; }
@@ -781,6 +780,20 @@ jobs:
                                   key(t, HIT1, 180, 23, 187, 27, 174, 31, 180), 0F);
                       case PUNCH2:
                           return v(BIN, key(t, HIT2, 0.76F, GONE, 0.0F), 180F, 0F);
+                      case WEAPON_TRANSFORM:
+                          return v(key(t, 0, 2.2F, 18, 1.45F, 42, 0.9F, 64, 0.75F),
+                                  key(t, 0, HALF, 18, 1.35F, 38, 2.45F, 64, 2.7F),
+                                  key(t, 0, 0F, 18, -18F, 42, -55F, 64, -78F), 0F);
+                      case DEVOUR_GRAB:
+                          return v(key(t, 0, 0.85F, 12, 0.55F, 28, 0.45F, 42, 0.35F),
+                                  key(t, 0, 2.7F, 16, 3.05F, 30, 2.85F, 42, 2.65F),
+                                  key(t, 0, -78F, 14, -92F, 30, -112F, 42, -125F), 0F);
+                      case DEVOUR:
+                          return v(key(t, 0, 0.35F, 22, 0.2F, 48, 0.05F, 78, -0.05F),
+                                  key(t, 0, 2.7F, 20, 2.85F, 48, 2.55F, 78, 2.15F),
+                                  key(t, 0, -125F, 26, -140F, 52, -160F, 78, -178F), 0F);
+                      case SPIT:
+                          return v(0.15F, 2.1F, -175F, 0F);
                       case COLLECT:
                           // tinute sus, in maini, cat timp le aduna
                           return v(1.3F, 2.2F + Mth.sin(t * 0.3F) * 0.15F, 150F + Mth.sin(t * 0.4F) * 10F, 0F);
@@ -897,8 +910,7 @@ jobs:
 
               @SubscribeEvent              public static void attack(LivingAttackEvent e) {                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
                           && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {                      e.setCanceled(true);
-                  }
-              }
+                  }              }
 
               /** Ordine din chat: "!vino", "!give @s diamond", "!omoara zombie". */
               @SubscribeEvent
@@ -954,6 +966,7 @@ jobs:
           import net.minecraft.core.BlockPos;
           import net.minecraft.core.Direction;
           import net.minecraft.core.particles.BlockParticleOption;
+          import net.minecraft.core.Rotations;
           import net.minecraft.core.particles.DustParticleOptions;
           import net.minecraft.core.particles.ParticleOptions;
           import net.minecraft.core.particles.ParticleTypes;
@@ -1062,6 +1075,8 @@ jobs:
               private LivingEntity held;
               private boolean ownerDesignatedTarget;
               private ItemStack devouredHead = ItemStack.EMPTY;
+              private ItemEntity spatHead;
+              private boolean corpseSpawned;
               private Vec3 bloodPool = Vec3.ZERO;
 
               // atac multiplu
@@ -1347,8 +1362,7 @@ jobs:
                           case 2 -> ParticleTypes.HAPPY_VILLAGER;
                           case 3 -> ParticleTypes.HEART;                          case 4, 5 -> ParticleTypes.ANGRY_VILLAGER;
                           case 6 -> ParticleTypes.END_ROD;
-                          case 7 -> ParticleTypes.PORTAL;
-                          case 8 -> ParticleTypes.CRIT;
+                          case 7 -> ParticleTypes.PORTAL;                          case 8 -> ParticleTypes.CRIT;
                           case 9 -> ParticleTypes.TOTEM_OF_UNDYING;
                           case 10 -> ParticleTypes.SMOKE;
                           case 11 -> ParticleTypes.ENCHANT;                          default -> ParticleTypes.SOUL_FIRE_FLAME;
@@ -1518,6 +1532,7 @@ jobs:
                   entityData.set(SMILING, false);
                   held = p;
                   freeze(p, true);
+                  if (weaponized) p.startRiding(this, true);
                   setPhase(weaponized ? Choreo.Phase.WEAPON_TRANSFORM : Choreo.Phase.TRANSFORM);
                   p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 10, false, false));
                   burst(level, RED, position().add(0, 1.4, 0), 30, 0.3);
@@ -1797,12 +1812,14 @@ jobs:
 
               public void abort() {                  release();
                   restoreBin();
-                  entityData.set(VICTIM, -1);
-                  entityData.set(MULTI, false);
+                  entityData.set(VICTIM, -1);                  entityData.set(MULTI, false);
                   entityData.set(BRUTAL, false);
                   refreshDimensions();
                   ownerDesignatedTarget = false;                  devouredHead = ItemStack.EMPTY;
                   bloodPool = Vec3.ZERO;
+                  if (spatHead != null && spatHead.isAlive()) spatHead.discard();
+                  spatHead = null;
+                  corpseSpawned = false;
                   setPhase(Choreo.Phase.NONE);
                   noPhysics = false;
                   setNoGravity(false);
@@ -1851,9 +1868,28 @@ jobs:
                       return;
                   }
                   if (phase == Choreo.Phase.AFTER) {
-                      if (isBrutal() && t % 4 == 0 && t < 40) bloodPool(level);
-                      if (t == 24) sound(SoundEvents.WARDEN_ROAR, 3F, 0.6F);
-                      if (t >= phase.length) abort();
+                      if (isBrutal()) {
+                          if (t % 4 == 0 && t < 56) bloodPool(level);
+                          if (t == 24) sound(SoundEvents.WARDEN_ROAR, 3F, 0.6F);
+                          if (t == 35 && spatHead != null && spatHead.isAlive()) {
+                              spatHead.discard();
+                              spatHead = null;
+                          }
+                          if (t >= phase.length) {
+                              Entity victim = level.getEntity(victimId());
+                              if (victim instanceof ServerPlayer player && player.isAlive()) {
+                                  DamageSource source = new DamageSource(level.registryAccess()
+                                          .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(COMPOST_DAMAGE), this);
+                                  player.invulnerableTime = 0;
+                                  player.hurt(source, Float.MAX_VALUE);
+                                  if (player.isAlive()) player.kill();
+                              }
+                              abort();
+                          }
+                      } else {
+                          if (t == 24) sound(SoundEvents.WARDEN_ROAR, 3F, 0.6F);
+                          if (t >= phase.length) abort();
+                      }
                       return;
                   }
                   if (isMulti() && tickGroup(level)) return;
@@ -1958,17 +1994,14 @@ jobs:
                   if (phase == Choreo.Phase.DEVOUR) {
                       if (victim.getVehicle() != this) victim.startRiding(this, true);
                       if (t == 3) victimSay(victim, "O sa te inghit de viu. Vreau sa simti fiecare secunda.");
-                      if (t == 20) victimSay(victim, "Arma ta a fost curajoasa. Tu nu ai fost destul.");
-                      if (t % 3 == 0) burst(level, RED, position().add(forwardVec().scale(0.65)).add(0, 2.0, 0), 14, 0.3);
-                      if (t >= 34) {
+                      if (t == 24) victimSay(victim, "Nu mai ai putere sa te zbati. Simt cum te misti tot mai greu.");
+                      if (t == 52) victimSay(victim, "Ultima privire. Apoi nu mai ramane nimic din tine.");
+                      if (t % 3 == 0) burst(level, RED, position().add(forwardVec().scale(0.65)).add(0, 2.0, 0), 18, 0.34);
+                      if (t == 38) sound(SoundEvents.PLAYER_HURT, 2F, 0.55F);
+                      if (t == 58) sound(SoundEvents.WARDEN_ATTACK_IMPACT, 2.5F, 0.45F);
+                      if (t >= phase.length) {
                           devouredHead = playerHead(victim);
-                          DamageSource source = new DamageSource(level.registryAccess()
-                                  .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(COMPOST_DAMAGE), this);
-                          victim.invulnerableTime = 0;
-                          victim.hurt(source, Float.MAX_VALUE);
-                          if (victim.isAlive()) victim.kill();
-                          victimSay(victim, "Prea tarziu. Acum ramai doar o amintire.");
-                          release();
+                          victimSay(victim, "Prea tarziu. Nu mai poti scapa.");
                           setPhase(Choreo.Phase.SPIT);
                       }
                   }
@@ -2000,12 +2033,81 @@ jobs:
                       head.setDeltaMovement(velocity);
                       head.setPickUpDelay(40);
                       level.addFreshEntity(head);
+                      spatHead = head;
                       devouredHead = ItemStack.EMPTY;
                   }
-                  bloodPool = position().add(forwardVec().scale(3.2));
+                  bloodPool = position().add(forwardVec().scale(2.6));
+                  Entity victim = level.getEntity(victimId());
+                  if (!corpseSpawned && victim instanceof ServerPlayer player) {
+                      spawnCorpse(level, player);
+                      corpseSpawned = true;
+                  }
                   burst(level, RED, mouth, 150, 0.8);
                   sound(SoundEvents.WARDEN_ATTACK_IMPACT, 3F, 0.55F);
                   sound(SoundEvents.PLAYER_HURT, 2F, 0.55F);
+              }
+
+              private static ItemStack fleshArmor(ItemStack worn, ItemStack fallback) {
+                  if (!worn.isEmpty()) return worn.copy();
+                  ItemStack flesh = fallback.copy();
+                  if (flesh.getItem() instanceof net.minecraft.world.item.DyeableLeatherItem dyeable) dyeable.setColor(flesh, 0xB88970);
+                  return flesh;
+              }
+
+              private void spawnCorpse(ServerLevel level, ServerPlayer player) {
+                  Vec3 origin = bloodPool == Vec3.ZERO ? position().add(forwardVec().scale(2.6)) : bloodPool;
+                  BlockPos support = BlockPos.containing(origin);
+                  int searched = 0;
+                  while (support.getY() > level.getMinBuildHeight() + 1 && searched++ < 48
+                          && level.getBlockState(support).getCollisionShape(level, support).isEmpty()) {
+                      support = support.below();
+                  }
+                  BlockPos feet = support.above();
+                  ArmorStand corpse = new ArmorStand(level, feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D);
+                  corpse.setYRot(facing());
+                  corpse.setNoGravity(true);
+                  corpse.setInvulnerable(true);
+                  corpse.setSilent(true);
+                  corpse.setNoBasePlate(true);
+                  corpse.setShowArms(true);
+                  corpse.setCustomNameVisible(false);
+                  corpse.setBodyPose(new Rotations(90F, 0F, 0F));
+                  corpse.setHeadPose(new Rotations(78F, 0F, 0F));
+                  corpse.setLeftArmPose(new Rotations(155F, 0F, 28F));
+                  corpse.setRightArmPose(new Rotations(142F, 0F, -34F));
+                  corpse.setLeftLegPose(new Rotations(-82F, 0F, -12F));
+                  corpse.setRightLegPose(new Rotations(-112F, 0F, 16F));
+                  corpse.setItemSlot(EquipmentSlot.HEAD, playerHead(player));
+                  corpse.setItemSlot(EquipmentSlot.CHEST, fleshArmor(player.getItemBySlot(EquipmentSlot.CHEST), new ItemStack(Items.LEATHER_CHESTPLATE)));
+                  corpse.setItemSlot(EquipmentSlot.LEGS, fleshArmor(player.getItemBySlot(EquipmentSlot.LEGS), new ItemStack(Items.LEATHER_LEGGINGS)));
+                  corpse.setItemSlot(EquipmentSlot.FEET, player.getItemBySlot(EquipmentSlot.FEET).copy());
+                  corpse.getPersistentData().putBoolean("monstervillager_corpse", true);
+                  level.addFreshEntity(corpse);
+
+                  BlockState stain = Blocks.REDSTONE_WIRE.defaultBlockState();
+                  int[][] splatter = {{0,0},{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,-1},{2,0},{-2,0},{0,2},{0,-2},{2,1},{-2,-1},{1,-2},{-1,2},{2,-1},{-2,1}};
+                  for (int[] offset : splatter) {
+                      BlockPos stainPos = support.offset(offset[0], 0, offset[1]).above();
+                      if (level.getBlockState(stainPos).isAir() && stain.canSurvive(level, stainPos)) {
+                          level.setBlockAndUpdate(stainPos, stain);
+                      }
+                  }
+                  bloodPool = new Vec3(feet.getX() + 0.5D, feet.getY() + 0.08D, feet.getZ() + 0.5D);
+                  burst(level, RED, bloodPool.add(0, 0.1, 0), 260, 0.9);
+                  spawnRemains(level, bloodPool, Items.ROTTEN_FLESH, 2);
+                  spawnRemains(level, bloodPool, Items.BONE, 1);
+              }
+
+              private void spawnRemains(ServerLevel level, Vec3 origin, net.minecraft.world.item.Item item, int count) {
+                  for (int i = 0; i < count; i++) {
+                      double angle = (Math.PI * 2.0 * i) / Math.max(1, count);
+                      ItemEntity remains = new ItemEntity(level, origin.x + Math.cos(angle) * 0.65D,
+                              origin.y + 0.12D, origin.z + Math.sin(angle) * 0.65D, new ItemStack(item));
+                      remains.setDeltaMovement(Math.cos(angle) * 0.025D, 0.035D, Math.sin(angle) * 0.025D);
+                      remains.setPickUpDelay(100);
+                      remains.setExtendedLifetime();
+                      level.addFreshEntity(remains);
+                  }
               }
 
               private void bloodPool(ServerLevel level) {
@@ -2247,8 +2349,7 @@ jobs:
                   if (tag.hasUUID("Stapan")) {                      entityData.set(OWNER, Optional.of(tag.getUUID("Stapan")));
                       ownerName = tag.getString("StapanNume");
                       mode = tag.getInt("Mod");
-                      giftTimer = tag.getInt("Cadou");
-                      entityData.set(GUARDIAN, tag.getBoolean("Gardian"));
+                      giftTimer = tag.getInt("Cadou");                      entityData.set(GUARDIAN, tag.getBoolean("Gardian"));
                   }              }
 
               // ------------------------------------------------------------ comportament
@@ -2697,8 +2798,7 @@ jobs:
                   Vec3 from = s.position().add(0, 1.4, 0);
                   Vec3 to = p.position().subtract(s.position()).normalize().scale(0.25);
                   ItemEntity item = new ItemEntity(level, from.x, from.y, from.z, stack, to.x, 0.25, to.z);
-                  item.setTarget(p.getUUID());                  item.setGlowingTag(true);
-                  item.setUnlimitedLifetime();
+                  item.setTarget(p.getUUID());                  item.setGlowingTag(true);                  item.setUnlimitedLifetime();
                   level.addFreshEntity(item);
                   level.sendParticles(ParticleTypes.HAPPY_VILLAGER, from.x, from.y + 0.5, from.z, 30, 0.5, 0.5, 0.5, 0.1);
                   s.sound(SoundEvents.VILLAGER_YES, 1.5F, 0.8F);
@@ -3095,7 +3195,7 @@ jobs:
                   float[] feet = Choreo.point(body, -Choreo.HALF);
 
                   switch (phase) {
-                      case TRANSFORM, WEAPON_TRANSFORM -> {
+                      case TRANSFORM -> {
                           float grow = Mth.clamp((t - Choreo.APPEAR) / 16F, 0F, 1F);
                           armR.yScale = armL.yScale = 0.35F + 0.65F * grow;
                           float shake = 1F - grow;
@@ -3103,6 +3203,25 @@ jobs:
                           armR.xRot += Mth.sin(t * 2.7F) * shake * 1.5F;
                           armL.xRot += Mth.cos(t * 3.1F) * shake * 1.5F;
                           if (t > 34) roar(t);
+                      }
+                      case WEAPON_TRANSFORM -> {
+                          float rise = Choreo.key(t, 0, 0F, 12, -3F, 25, 4F, 38, -1F, 52, 1F, 64, 0F);
+                          float arch = Choreo.key(t, 0, 0F, 18, -0.9F, 32, 0.75F, 48, -0.25F, 64, 0.15F);
+                          monster.y = rise;
+                          monster.z = Choreo.key(t, 0, 0F, 20, -3F, 34, 2F, 52, -1F, 64, 0F);
+                          torso.xRot = arch;
+                          torso.zRot = Mth.sin(t * 0.42F) * 0.18F;
+                          head.xRot = Choreo.key(t, 0, 0.2F, 16, -0.9F, 30, 0.45F, 46, -0.65F, 64, -0.25F);
+                          head.zRot = Mth.sin(t * 0.72F) * 0.24F;
+                          jaw.xRot = Choreo.key(t, 0, 0.2F, 20, 1.35F, 34, 0.15F, 48, 1.5F, 64, 1.1F);
+                          armR.xRot = Choreo.key(t, 0, -0.2F, 18, -1.5F, 30, 0.8F, 48, -1.8F, 64, -0.6F);
+                          armL.xRot = Choreo.key(t, 0, -0.2F, 18, -1.5F, 30, 0.8F, 48, -1.8F, 64, -0.6F);
+                          armR.zRot = Choreo.key(t, 0, 0.2F, 18, 1.35F, 32, 0.4F, 50, 1.55F, 64, 0.9F);
+                          armL.zRot = -armR.zRot;
+                          foreR.xRot = foreL.xRot = -0.9F + Mth.sin(t * 0.6F) * 0.25F;
+                          legR.xRot = -0.25F - Mth.sin(t * 0.4F) * 0.28F;
+                          legL.xRot = -0.25F + Mth.sin(t * 0.4F) * 0.28F;
+                          if (t > 42) roar(t);
                       }
                       case GRAB -> {
                           // se apleaca, apuca, apoi se arcuieste in spate
@@ -3147,8 +3266,7 @@ jobs:
                       case LIFT -> {
                           monster.y = Choreo.key(t, 0, 2, 10, 6, 26, -2, 36, 0);                          aim(armR, foreR, feet, 1F);
                           aim(armL, foreL, feet, Choreo.key(t, 0, 0, 12, 1));
-                          head.xRot = Choreo.key(t, 0, 0.3F, 24, -0.8F, 36, 0.3F);
-                          jaw.xRot = Choreo.key(t, 0, 0.2F, 24, 1.1F, 36, 0.3F);
+                          head.xRot = Choreo.key(t, 0, 0.3F, 24, -0.8F, 36, 0.3F);                          jaw.xRot = Choreo.key(t, 0, 0.2F, 24, 1.1F, 36, 0.3F);
                       }
                       case TRIES -> {
                           float push = Choreo.key(t, 4, 0, Choreo.TRY1, 1, 20, 0, 29, 0, Choreo.TRY2, 1, 46, 0, 54, -0.5F, Choreo.TRY3, 1.4F, 72, 0.8F);
@@ -3195,21 +3313,28 @@ jobs:
                           legR.xRot = -0.25F - Choreo.key(t, 20, 0, Choreo.HIT2, 0.5F, 44, 0);
                       }
                       case DEVOUR_GRAB -> {
-                          monster.y = Choreo.key(t, 0, 1.5F, 10, 4.5F, 20, 2.0F, 34, 0.5F);
-                          aim(armR, foreR, feet, 1F);
+                          monster.y = Choreo.key(t, 0, 1.5F, 10, 4.5F, 22, 3.2F, 34, 1.1F, 42, 0.5F);
+                          monster.z = Choreo.key(t, 0, 0F, 14, -2F, 30, -1F, 42, 0F);
+                          torso.xRot = Choreo.key(t, 0, -0.15F, 16, -0.8F, 30, 0.45F, 42, 0.1F);
+                          aim(armR, foreR, feet, Choreo.key(t, 0, 0.2F, 12, 1F, 30, 1F, 42, 0.5F));
                           aim(armL, foreL, new float[]{feet[0] + 0.2F, feet[1] + 0.2F, -feet[2]}, 1F);
-                          head.xRot = Choreo.key(t, 0, 0.3F, 12, -0.8F, 25, -0.5F, 34, 0.2F);
-                          jaw.xRot = Choreo.key(t, 0, 0.2F, 12, 1.25F, 34, 0.9F);
+                          head.xRot = Choreo.key(t, 0, 0.3F, 12, -0.8F, 25, -1.1F, 42, -0.55F);
+                          jaw.xRot = Choreo.key(t, 0, 0.2F, 12, 1.25F, 26, 1.55F, 42, 1.1F);
                       }
                       case DEVOUR -> {
-                          monster.y = -1.5F + Mth.sin(t * 0.8F) * 0.25F;
-                          torso.xScale = 1.18F;
-                          head.xRot = -0.65F + Mth.sin(t * 0.55F) * 0.12F;
-                          jaw.xRot = 1.35F;
-                          armR.zRot = 0.9F;
-                          armL.zRot = -0.9F;
-                          armR.xRot = -0.4F;
-                          armL.xRot = -0.4F;
+                          float chew = Math.abs(Mth.sin(t * 0.58F));
+                          monster.y = -1.5F + Mth.sin(t * 0.34F) * 0.18F;
+                          monster.z = Mth.sin(t * 0.24F) * 0.18F;
+                          torso.xScale = 1.18F + chew * 0.06F;
+                          torso.xRot = -0.22F + Mth.sin(t * 0.58F) * 0.12F;
+                          head.xRot = -0.55F + Mth.sin(t * 0.58F) * 0.14F;
+                          head.zRot = Mth.sin(t * 0.31F) * 0.12F;
+                          jaw.xRot = 0.55F + chew * 0.95F;
+                          armR.zRot = 0.95F + chew * 0.12F;
+                          armL.zRot = -0.95F - chew * 0.12F;
+                          armR.xRot = -0.5F + Mth.sin(t * 0.58F) * 0.18F;
+                          armL.xRot = -0.5F - Mth.sin(t * 0.58F) * 0.18F;
+                          foreR.xRot = foreL.xRot = -0.75F;
                       }
                       case SPIT -> {
                           head.xRot = Choreo.key(t, 0, -0.7F, 7, 0.8F, 14, -0.2F, 38, 0.1F);
@@ -3232,7 +3357,8 @@ jobs:
               }
 
               private void sixArms(StalkerEntity e, Choreo.Phase phase, float t, float[] feet) {
-                  float grow = phase == Choreo.Phase.TRANSFORM ? Mth.clamp((t - Choreo.APPEAR) / 20F, 0F, 1F) : 1F;
+                  float grow = phase == Choreo.Phase.TRANSFORM || phase == Choreo.Phase.WEAPON_TRANSFORM
+                          ? Mth.clamp((t - Choreo.APPEAR) / 20F, 0F, 1F) : 1F;
                   for (int i = 0; i < 6; i++) {
                       ModelPart arm = arms[i];
                       int row = i / 2;
@@ -3431,6 +3557,7 @@ jobs:
                   float partial = e.getPartialTick();
                   float t = s.animTime(partial);
                   if (phase == Choreo.Phase.PUNCH2 && t >= Choreo.GONE) return;
+                  if (phase == Choreo.Phase.SPIT || phase == Choreo.Phase.AFTER) return;
 
                   PlayerModel<AbstractClientPlayer> model = e.getRenderer().getModel();
                   animate(model, phase, t);
@@ -3493,11 +3620,13 @@ jobs:
                   stack.mulPose(new Quaternionf().rotationAxis(body[2] * Mth.DEG_TO_RAD, Mth.cos(a), 0F, Mth.sin(a)));
 
                   float squash = squash(phase, t);
+                  float swallow = phase == Choreo.Phase.DEVOUR
+                          ? Mth.lerp(Mth.clamp((t - 38F) / 38F, 0F, 1F), 1F, 0.18F) : 1F;
                   // cat e in composter se ingusteaza ca sa incapa
                   float narrow = 1F;
                   if (phase == Choreo.Phase.TRIES) narrow = Choreo.key(t, Choreo.TRY3 - 4, 1F, Choreo.TRY3, 0.75F);
                   if (phase == Choreo.Phase.PUNCH1 || phase == Choreo.Phase.PUNCH2) narrow = 0.75F;
-                  stack.scale(fit * narrow * (1F + squash * 0.3F), fit * (1F - squash * 0.25F), fit * narrow * (1F + squash * 0.3F));
+                  stack.scale(fit * narrow * swallow * (1F + squash * 0.3F), fit * swallow * (1F - squash * 0.25F), fit * narrow * swallow * (1F + squash * 0.3F));
                   return heading;
               }
 
@@ -3591,14 +3720,27 @@ jobs:
                               rot(m.rightArm, -3.1F, 0, 0);
                               rot(m.leftArm, -3.1F, 0, 0);
                           }
-                      }                      case PUNCH1, PUNCH2 -> {
+                      }                      case WEAPON_TRANSFORM -> {
+                          flail(m, t, Choreo.key(t, 0, 0.35F, 18, 1F, 38, 0.75F, 64, 0.3F), -2.2F);
+                          rot(m.head, -0.45F + Mth.sin(t * 0.7F) * 0.35F, Mth.sin(t * 0.9F) * 0.45F, Mth.sin(t * 0.6F) * 0.18F);
+                      }
+                      case DEVOUR_GRAB -> {
+                          flail(m, t, Choreo.key(t, 0, 0.95F, 18, 0.8F, 34, 0.45F, 42, 0.25F), -2.6F);
+                          rot(m.head, -0.7F + Mth.sin(t * 0.8F) * 0.2F, Mth.sin(t * 0.7F) * 0.3F, 0.12F);
+                      }
+                      case DEVOUR -> {
+                          float struggle = 1F - Mth.clamp((t - 18F) / 52F, 0F, 1F);
+                          if (t < 52F) flail(m, t, struggle, -2.8F);
+                          else sprawl(m, t, 0.03F);
+                          rot(m.head, -0.55F + Mth.sin(t * 0.62F) * 0.16F, Mth.sin(t * 0.4F) * 0.2F, 0.08F);
+                      }
+                      case PUNCH1, PUNCH2 -> {
                           float power = phase == Choreo.Phase.PUNCH2 ? 0.4F
                                   : Choreo.key(t, 0, 0.9F, Choreo.HIT1, 0.9F, 24, 1.3F, 36, 0.4F);                          float kick = Mth.sin(t * 1.6F * SPEED) * 1.1F * power;
                           rot(m.rightArm, -3.1F, 0, 0);
                           rot(m.leftArm, -3.1F, 0, 0);
                           rot(m.rightLeg, kick, 0, 0.1F + 0.25F * power);
-                          rot(m.leftLeg, -kick, 0, -0.1F - 0.25F * power);
-                      }
+                          rot(m.leftLeg, -kick, 0, -0.1F - 0.25F * power);                      }
                       default -> { }
                   }
                   m.hat.copyFrom(m.head);
@@ -4047,13 +4189,12 @@ jobs:
               @SubscribeEvent
               public static void tick(TickEvent.ClientTickEvent e) {
                   if (e.phase != TickEvent.Phase.END) return;
-                  Minecraft mc = Minecraft.getInstance();
-                  if (mc.isPaused()) return;
+                  Minecraft mc = Minecraft.getInstance();                  if (mc.isPaused()) return;
                   shake *= 0.8F;
                   attacker = null;
                   if (mc.level != null && mc.player != null && mc.player.isAlive()) {
                       for (Entity en : mc.level.entitiesForRendering()) {
-                          if (en instanceof StalkerEntity s && s.isActive() && s.phase() != Choreo.Phase.AFTER
+                          if (en instanceof StalkerEntity s && s.isActive()
                                   && s.victimId() == mc.player.getId()) {
                               attacker = s;
                               break;
