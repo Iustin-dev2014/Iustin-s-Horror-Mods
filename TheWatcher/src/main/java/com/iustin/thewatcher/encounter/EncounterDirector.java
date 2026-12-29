@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.encounter;
 
 import com.iustin.thewatcher.config.WatcherConfig;
+import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.fear.FearLevel;
 import com.iustin.thewatcher.persistence.PlayerFearData;
@@ -95,7 +96,7 @@ public final class EncounterDirector {
     public static void pinAdministratorTarget(ServerPlayer actor, UUID playerId) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(playerId, "playerId");
-        if (actor.level().isClientSide || !actor.hasPermissions(4)) {
+        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(4))) {
             throw new SecurityException("Pinning a Watcher target requires permission level 4.");
         }
         WorldStateData.get(actor.serverLevel().getServer()).setAdministratorTarget(playerId);
