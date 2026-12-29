@@ -113,4 +113,46 @@ public final class RecoveryGameTests {
         helper.succeed();
     }
 
+
+    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
+    public static void preservesExternalGameModeChangesAndRequiresOp4Resolution(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        GameType original = player.gameMode.getGameModeForPlayer();
+        GameType applied = java.util.Arrays.stream(GameType.values())
+                .filter(mode -> mode != original)
+                .findFirst()
+                .orElseThrow();
+        GameType external = java.util.Arrays.stream(GameType.values())
+                .filter(mode -> mode != original && mode != applied)
+                .findFirst()
+                .orElseThrow();
+
+        helper.assertTrue(
+                RecoveryService.applyGameMode(player, applied),
+                "Expected the journaled GameMode operation to apply."
+        );
+        helper.assertTrue(player.setGameMode(external), "Expected an external GameMode change to apply.");
+        RecoveryService.recoverGameMode(player);
+
+        helper.assertTrue(
+                player.gameMode.getGameModeForPlayer() == external,
+                "Recovery must not overwrite an external GameMode change."
+        );
+        RecoveryJournalData journal = RecoveryJournalData.get(helper.getLevel().getServer());
+        helper.assertTrue(
+                journal.getGameModeEntry(player.getUUID()).map(RecoveryJournalData.GameModeEntry::conflict)
+                        .orElse(false),
+                "Expected the conflicting GameMode journal entry to remain pending."
+        );
+
+        boolean resolutionRejected = false;
+        try {
+            WatcherAdminService.resolveGameModeConflict(player, player, false);
+        } catch (SecurityException expected) {
+            resolutionRejected = true;
+        }
+        helper.assertTrue(resolutionRejected, "A non-OP player must not resolve a GameMode recovery conflict.");
+        helper.succeed();
+    }
+
 }
