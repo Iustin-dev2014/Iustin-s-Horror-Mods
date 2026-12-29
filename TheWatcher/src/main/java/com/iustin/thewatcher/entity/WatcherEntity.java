@@ -4,6 +4,7 @@ import com.iustin.thewatcher.ai.WatcherAiController;
 import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.mojang.logging.LogUtils;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -48,6 +49,22 @@ public final class WatcherEntity extends Monster {
             EncounterDirector.tick(this);
             aiController.tick(this);
         }
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        aiController.save(tag);
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        aiController.load(tag, level().getGameTime());
+    }
+
+    public boolean administratorOverride(com.iustin.thewatcher.ai.WatcherState state, long gameTime) {
+        return aiController.administratorOverride(state, gameTime);
     }
 
     @Override
