@@ -1,0 +1,50 @@
+name: Build The Watcher
+
+on:
+  push:
+    branches:
+      - main
+      - feature/the-watcher
+    paths:
+      - 'TheWatcher/**'
+      - '.github/workflows/the-watcher.yml'
+  pull_request:
+    paths:
+      - 'TheWatcher/**'
+      - '.github/workflows/the-watcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: the-watcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify The Watcher (Forge 1.20.1)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Run unit tests, static analysis, and build
+        working-directory: TheWatcher
+        run: gradle --no-daemon clean test check build
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-watcher-forge-1.20.1
+          path: TheWatcher/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14

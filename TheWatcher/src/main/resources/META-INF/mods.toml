@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="the_watcher"
+version="${file.jarVersion}"
+displayName="The Watcher"
+authors="Iustin"
+description='''A persistent, adaptive psychological horror entity.'''
+[[dependencies.the_watcher]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.0,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.the_watcher]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"

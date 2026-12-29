@@ -1,0 +1,41 @@
+plugins {
+    id 'java'
+    id 'checkstyle'
+    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+}
+group = 'com.iustin.thewatcher'
+version = '0.1.0-alpha.1'
+base { archivesName = 'the-watcher-1.20.1' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods { the_watcher { source sourceSets.main } }
+        }
+        client { property 'forge.enabledGameTestNamespaces', 'the_watcher' }
+        server { property 'forge.enabledGameTestNamespaces', 'the_watcher'; args '--nogui' }
+        gameTestServer { property 'forge.enabledGameTestNamespaces', 'the_watcher' }
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', 'the_watcher', '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+tasks.named('test', Test).configure { useJUnitPlatform(); testLogging { events 'failed', 'skipped' } }
+checkstyle { toolVersion = '10.17.0'; configFile = file('config/checkstyle/checkstyle.xml'); maxWarnings = 0 }
+tasks.named('check') { dependsOn tasks.named('checkstyleMain'); dependsOn tasks.named('checkstyleTest') }
+jar {
+    manifest { attributes(['Specification-Title':'The Watcher','Specification-Vendor':'Iustin','Specification-Version':'1','Implementation-Title':project.name,'Implementation-Version':project.version,'Implementation-Vendor':'Iustin']) }
+    finalizedBy 'reobfJar'
+}
