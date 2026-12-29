@@ -14,13 +14,15 @@ public record TargetCandidate(
         OptionalDouble adaptiveScore,
         boolean eligible
 ) {
+    public static final int MAX_SUPPORTED_FEAR = 1000;
+
     public TargetCandidate {
         Objects.requireNonNull(playerId, "playerId");
         Objects.requireNonNull(dimension, "dimension");
         Objects.requireNonNull(gameMode, "gameMode");
         Objects.requireNonNull(adaptiveScore, "adaptiveScore");
-        if (fear < 0 || fear > 100) {
-            throw new IllegalArgumentException("Fear must be between 0 and 100.");
+        if (fear < 0 || fear > MAX_SUPPORTED_FEAR) {
+            throw new IllegalArgumentException("Fear must be between 0 and " + MAX_SUPPORTED_FEAR + ".");
         }
         if (adaptiveScore.isPresent()) {
             double score = adaptiveScore.getAsDouble();

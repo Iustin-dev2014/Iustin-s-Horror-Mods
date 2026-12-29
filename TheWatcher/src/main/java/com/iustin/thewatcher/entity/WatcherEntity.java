@@ -1,6 +1,8 @@
 package com.iustin.thewatcher.entity;
 
+import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
+import com.mojang.logging.LogUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -12,7 +14,6 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
-import com.mojang.logging.LogUtils;
 
 public final class WatcherEntity extends Monster {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -36,6 +37,14 @@ public final class WatcherEntity extends Monster {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 40.0F));
         goalSelector.addGoal(9, new RandomLookAroundGoal(this));
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide) {
+            EncounterDirector.tick(this);
+        }
     }
 
     @Override

@@ -89,6 +89,19 @@ class TargetSelectorTest {
         assertTrue(TargetSelector.select(List.of(ineligible), null, OVERWORLD).isEmpty());
     }
 
+    @Test
+    void acceptsConfiguredFearValuesAboveOneHundred() {
+        TargetCandidate highFear = candidate(3, OVERWORLD, 1000, null, true);
+
+        TargetSelection selection = TargetSelector.select(
+                List.of(highFear),
+                null,
+                OVERWORLD
+        ).orElseThrow();
+
+        assertEquals(1000, selection.candidate().fear());
+    }
+
     private static TargetCandidate candidate(
             long id,
             ResourceLocation dimension,

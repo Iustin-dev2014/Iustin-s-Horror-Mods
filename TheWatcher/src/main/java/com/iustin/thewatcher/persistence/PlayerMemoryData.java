@@ -218,6 +218,26 @@ public final class PlayerMemoryData extends SavedData {
         return observations == null ? List.of() : List.copyOf(new ArrayList<>(observations));
     }
 
+    public List<PlayerMemoryObservation> getRecentObservations(UUID playerId, int maximumResults) {
+        Objects.requireNonNull(playerId, "playerId");
+        if (maximumResults < 1 || maximumResults > MAX_SUPPORTED_OBSERVATIONS_PER_PLAYER) {
+            throw new IllegalArgumentException("maximumResults must be between 1 and "
+                    + MAX_SUPPORTED_OBSERVATIONS_PER_PLAYER);
+        }
+        Deque<PlayerMemoryObservation> observations = observationsByPlayer.get(playerId);
+        if (observations == null || observations.isEmpty()) {
+            return List.of();
+        }
+
+        List<PlayerMemoryObservation> recent = new ArrayList<>(Math.min(maximumResults, observations.size()));
+        var iterator = observations.descendingIterator();
+        while (iterator.hasNext() && recent.size() < maximumResults) {
+            recent.add(iterator.next());
+        }
+        java.util.Collections.reverse(recent);
+        return List.copyOf(recent);
+    }
+
     public Map<UUID, List<PlayerMemoryObservation>> snapshot() {
         Map<UUID, List<PlayerMemoryObservation>> snapshot = new HashMap<>();
         observationsByPlayer.forEach((playerId, observations) ->

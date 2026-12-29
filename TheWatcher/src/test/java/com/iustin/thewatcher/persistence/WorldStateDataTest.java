@@ -46,6 +46,19 @@ class WorldStateDataTest {
     }
 
     @Test
+    void persistsAdministratorTargetAcrossReloads() {
+        WorldStateData original = new WorldStateData();
+        UUID target = UUID.randomUUID();
+        original.setAdministratorTarget(target);
+
+        WorldStateData restored = WorldStateData.load(original.save(new CompoundTag()));
+
+        assertEquals(target, restored.getAdministratorTargetId().orElseThrow());
+        restored.clearAdministratorTarget();
+        assertTrue(restored.getAdministratorTargetId().isEmpty());
+    }
+
+    @Test
     void malformedUuidDoesNotCrashWorldDataLoading() {
         CompoundTag tag = new CompoundTag();
         tag.putInt("schema_version", 1);

@@ -65,6 +65,21 @@ class PlayerMemoryDataTest {
     }
 
     @Test
+    void returnsOnlyMostRecentObservationsInChronologicalOrder() {
+        PlayerMemoryData data = new PlayerMemoryData();
+        UUID playerId = UUID.randomUUID();
+        data.record(playerId, observation(ObservationType.PLAYER_ACTION, 1L), 32);
+        data.record(playerId, observation(ObservationType.ROUTE_POINT, 2L), 32);
+        data.record(playerId, observation(ObservationType.HIDING_LOCATION, 3L), 32);
+
+        List<PlayerMemoryObservation> recent = data.getRecentObservations(playerId, 2);
+
+        assertEquals(2, recent.size());
+        assertEquals(2L, recent.get(0).gameTime());
+        assertEquals(3L, recent.get(1).gameTime());
+    }
+
+    @Test
     void rejectsNegativeTimeAndBoundsDetail() {
         assertThrows(IllegalArgumentException.class, () -> observation(ObservationType.PLAYER_ACTION, -1L));
         String longDetail = "x".repeat(200);
