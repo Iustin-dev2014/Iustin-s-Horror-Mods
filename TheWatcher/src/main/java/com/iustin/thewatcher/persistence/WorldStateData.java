@@ -1,13 +1,14 @@
 package com.iustin.thewatcher.persistence;
 
+import com.mojang.logging.LogUtils;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.slf4j.Logger;
-import com.mojang.logging.LogUtils;
 
 public final class WorldStateData extends SavedData {
     public static final String DATA_NAME = "the_watcher_world";
@@ -38,13 +39,17 @@ public final class WorldStateData extends SavedData {
         }
 
         WorldStateData data = new WorldStateData();
-        if (tag.contains(ACTIVE_WATCHER_KEY)) {
-            String encodedUuid = tag.getString(ACTIVE_WATCHER_KEY);
+        if (tag.contains(ACTIVE_WATCHER_KEY, Tag.TAG_INT_ARRAY)) {
             try {
-                data.activeWatcherId = UUID.fromString(encodedUuid);
+                data.activeWatcherId = tag.getUUID(ACTIVE_WATCHER_KEY);
             } catch (IllegalArgumentException exception) {
-                LOGGER.error("Ignoring malformed active Watcher UUID in saved world data: {}", encodedUuid, exception);
+                LOGGER.error("Ignoring malformed active Watcher UUID in saved world data.", exception);
             }
+        } else if (tag.contains(ACTIVE_WATCHER_KEY)) {
+            LOGGER.error(
+                    "Ignoring active Watcher UUID with unexpected NBT type {}.",
+                    tag.getTagType(ACTIVE_WATCHER_KEY)
+            );
         }
         return data;
     }

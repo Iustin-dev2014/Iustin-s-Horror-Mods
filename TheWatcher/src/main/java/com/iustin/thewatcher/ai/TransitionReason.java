@@ -1,0 +1,16 @@
+package com.iustin.thewatcher.ai;
+
+public enum TransitionReason {
+    SPAWNED,
+    SENSOR_UPDATE,
+    TARGET_ACQUIRED,
+    TARGET_LOST,
+    FEAR_ESCALATION,
+    ATTACK_TRIGGERED,
+    RETREAT_TRIGGERED,
+    RITUAL_INTERRUPTED,
+    RITUAL_COMPLETED,
+    COOLDOWN_EXPIRED,
+    DESPAWN_TRIGGERED,
+    ADMIN_OVERRIDE
+}

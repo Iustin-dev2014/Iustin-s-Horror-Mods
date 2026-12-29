@@ -15,16 +15,18 @@ The approved feature set is delivered in independently testable vertical slices.
 - [x] Server lifecycle initialization.
 - [x] Global canonical Watcher UUID shared across dimensions.
 - [x] Duplicate Watcher rejection on entity join.
-- [x] Canonical lease release for destructive entity removal.
+- [x] Canonical lease release for killed/discarded entities.
 - [x] Persistence and lease unit tests.
 - [ ] Persistent per-player Fear and behavior memory.
 - [ ] Recovery journal for GameMode and world mutations.
 
 ## Phase 2 — Encounter and AI
-- Target eligibility and deterministic priority.
-- Dimension-aware target release.
-- Explicit state machine and transition tests.
-- Perception snapshots and adaptive tick scheduler.
+- [x] Pure deterministic target selection: administrator, adaptive score, Fear fallback.
+- [x] Target candidates filtered by eligibility and Watcher dimension.
+- [x] Explicit AI state transition graph with transition reasons and game-time validation.
+- [ ] Runtime player snapshot collection and target assignment.
+- [ ] Perception sensors and adaptive tick scheduler.
+- [ ] AI state persistence and admin override integration.
 
 ## Phase 3 — Horror gameplay
 - Fear progression and HUD synchronization.
