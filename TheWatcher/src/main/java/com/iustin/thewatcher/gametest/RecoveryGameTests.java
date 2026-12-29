@@ -3,11 +3,16 @@ package com.iustin.thewatcher.gametest;
 import com.iustin.thewatcher.TheWatcher;
 import com.iustin.thewatcher.persistence.RecoveryJournalData;
 import com.iustin.thewatcher.persistence.RecoveryService;
+import com.iustin.thewatcher.admin.WatcherAdminService;
+import com.iustin.thewatcher.ai.WatcherState;
+import com.iustin.thewatcher.registry.ModEntities;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraftforge.gametest.GameTestHolder;
 
 @GameTestHolder(TheWatcher.MOD_ID)
@@ -58,4 +63,41 @@ public final class RecoveryGameTests {
         );
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 20)
+    public static void restoresGameModeOnlyWhileStillOwned(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        GameType original = player.gameMode.getGameModeForPlayer();
+        helper.assertTrue(
+                RecoveryService.applyGameMode(player, GameType.SPECTATOR),
+                "Expected the journaled GameMode operation to apply."
+        );
+        helper.assertTrue(
+                player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR,
+                "Expected the requested GameMode to be active."
+        );
+
+        RecoveryService.recoverGameMode(player);
+
+        helper.assertTrue(
+                player.gameMode.getGameModeForPlayer() == original,
+                "Expected the original GameMode to be restored."
+        );
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 20)
+    public static void rejectsUnauthorizedAdministratorOverrides(GameTestHelper helper) {
+        ServerPlayer nonOperator = helper.makeMockServerPlayerInLevel();
+        var watcher = helper.spawn(ModEntities.WATCHER.get(), new BlockPos(3, 2, 3));
+        boolean rejected = false;
+        try {
+            WatcherAdminService.overrideAiState(nonOperator, watcher, WatcherState.HUNTING);
+        } catch (SecurityException expected) {
+            rejected = true;
+        }
+        helper.assertTrue(rejected, "A non-OP player must not override Watcher AI state.");
+        helper.succeed();
+    }
+
 }
