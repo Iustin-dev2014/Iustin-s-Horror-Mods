@@ -19,6 +19,7 @@ public final class WatcherConfig {
     }
 
     public static final class Server {
+        public final ForgeConfigSpec.BooleanValue enabled;
         public final ForgeConfigSpec.BooleanValue allowCreativeSpawn;
         public final ForgeConfigSpec.BooleanValue naturalSpawnEnabled;
         public final ForgeConfigSpec.IntValue spawnIntervalTicks;
@@ -31,6 +32,11 @@ public final class WatcherConfig {
         public final ForgeConfigSpec.IntValue historyRetentionDays;
 
         private Server(ForgeConfigSpec.Builder builder) {
+            builder.push("general");
+            enabled = builder.comment("Enable The Watcher gameplay systems. Disabling restores safely recoverable owned mutations.")
+                    .define("enabled", true);
+            builder.pop();
+
             builder.push("spawn");
             allowCreativeSpawn = builder.comment("Allow natural Watcher spawning while the target player is in Creative.")
                     .define("allowCreativeSpawn", false);
