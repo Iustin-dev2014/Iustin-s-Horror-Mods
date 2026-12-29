@@ -718,6 +718,20 @@ for stage in range(1, 11):
 gui = RES / "assets/monstervillager/textures/gui"
 gui.mkdir(parents=True, exist_ok=True)
 
+# 16x16 inventory icon for the field manual.
+item_textures = RES / "assets/monstervillager/textures/item"
+item_textures.mkdir(parents=True, exist_ok=True)
+manual_icon = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+idraw = ImageDraw.Draw(manual_icon)
+idraw.polygon([(3, 1), (8, 3), (13, 1), (13, 14), (8, 12), (3, 14)], fill=(63, 35, 75, 255), outline=(190, 130, 205, 255))
+idraw.line((8, 3, 8, 12), fill=(225, 190, 120, 255), width=1)
+idraw.rectangle((4, 4, 6, 5), fill=(230, 215, 180, 255))
+idraw.rectangle((9, 4, 12, 5), fill=(230, 215, 180, 255))
+idraw.line((4, 8, 7, 8), fill=(220, 205, 175, 255), width=1)
+idraw.line((9, 8, 12, 8), fill=(220, 205, 175, 255), width=1)
+idraw.point((8, 10), fill=(220, 35, 55, 255))
+manual_icon.save(item_textures / "field_manual.png")
+
 portrait = Image.new("RGBA", (112,112), (15,8,20,255))
 d = ImageDraw.Draw(portrait)
 d.rectangle((20,12,92,100), fill=(52,34,32,255))
