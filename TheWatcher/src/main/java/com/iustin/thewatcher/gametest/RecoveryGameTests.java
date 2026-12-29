@@ -14,8 +14,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 @GameTestHolder(TheWatcher.MOD_ID)
+@PrefixGameTestTemplate(false)
 public final class RecoveryGameTests {
     private RecoveryGameTests() {
         throw new IllegalStateException("Game test class");
