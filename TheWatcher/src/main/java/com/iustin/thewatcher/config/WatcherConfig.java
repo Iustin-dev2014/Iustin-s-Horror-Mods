@@ -25,6 +25,7 @@ public final class WatcherConfig {
         public final ForgeConfigSpec.IntValue maximumFear;
         public final ForgeConfigSpec.IntValue maximumWorldChangesPerEvent;
         public final ForgeConfigSpec.IntValue memoryRetentionDays;
+        public final ForgeConfigSpec.IntValue maximumObservationsPerPlayer;
         public final ForgeConfigSpec.IntValue auditRetentionDays;
         public final ForgeConfigSpec.IntValue historyRetentionDays;
 
@@ -51,6 +52,8 @@ public final class WatcherConfig {
             builder.push("retention");
             memoryRetentionDays = builder.comment("Retention for player behavior memory.")
                     .defineInRange("memoryDays", 90, 1, 36500);
+            maximumObservationsPerPlayer = builder.comment("Maximum behavior memory observations retained per player.")
+                    .defineInRange("maximumObservationsPerPlayer", 512, 16, 4096);
             auditRetentionDays = builder.comment("Retention for administrator audit records.")
                     .defineInRange("auditDays", 180, 1, 36500);
             historyRetentionDays = builder.comment("Retention for encounter and world history.")
