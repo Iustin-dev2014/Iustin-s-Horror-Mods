@@ -33,8 +33,8 @@ public final class EncounterDirector {
             return;
         }
 
-        int interval = WatcherConfig.SERVER.spawnIntervalTicks.get();
-        if (watcher.tickCount % interval != 0) {
+        long gameTime = level.getGameTime();
+        if (gameTime < watcher.getNextEncounterEvaluationGameTime()) {
             return;
         }
 
@@ -52,6 +52,7 @@ public final class EncounterDirector {
             if (watcher.getTarget() != null) {
                 watcher.setTarget(null);
             }
+            scheduleNextEvaluation(watcher, candidates.size(), 0, level.getGameTime());
             return;
         }
 
@@ -67,6 +68,28 @@ public final class EncounterDirector {
                 watcher.setTarget(null);
             }
         }
+        scheduleNextEvaluation(
+                watcher,
+                candidates.size(),
+                selection.orElseThrow().candidate().fear(),
+                level.getGameTime()
+        );
+    }
+
+    private static void scheduleNextEvaluation(
+            WatcherEntity watcher,
+            int eligiblePlayerCount,
+            int targetFear,
+            long gameTime
+    ) {
+        int baseInterval = WatcherConfig.SERVER.spawnIntervalTicks.get();
+        int interval = AdaptiveEncounterScheduler.intervalTicks(
+                baseInterval,
+                eligiblePlayerCount,
+                targetFear,
+                WatcherConfig.SERVER.maximumFear.get()
+        );
+        watcher.setNextEncounterEvaluationGameTime(gameTime + interval);
     }
 
     public static void pinAdministratorTarget(ServerPlayer actor, UUID playerId) {
