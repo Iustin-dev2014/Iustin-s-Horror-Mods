@@ -11,10 +11,14 @@ The approved feature set is delivered in independently testable vertical slices.
 - [x] Independent CI workflow.
 
 ## Phase 1 — World lifecycle and persistence
-- World-scoped SavedData schema and migrations.
-- Global single-Watcher coordinator and duplicate reconciliation.
-- Safe server startup/shutdown handling.
-- Persistent player Fear and memory records.
+- [x] Overworld-owned SavedData with explicit schema version.
+- [x] Server lifecycle initialization.
+- [x] Global canonical Watcher UUID shared across dimensions.
+- [x] Duplicate Watcher rejection on entity join.
+- [x] Canonical lease release for destructive entity removal.
+- [x] Persistence and lease unit tests.
+- [ ] Persistent per-player Fear and behavior memory.
+- [ ] Recovery journal for GameMode and world mutations.
 
 ## Phase 2 — Encounter and AI
 - Target eligibility and deterministic priority.
