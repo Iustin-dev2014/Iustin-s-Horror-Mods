@@ -4443,10 +4443,10 @@ jobs:
           }
           EOF
 
-      - name: Cursed Structure and Field Manual
+      - name: Generate standalone Field Manual
         run: |
-          python3 -m pip install --quiet nbtlib pillow
-          python3 .github/scripts/generate_cursed_content.py
+          python3 -m pip install --quiet pillow
+          python3 .github/scripts/generate_field_manual.py
 
       - name: Compilare mod
         run: |
