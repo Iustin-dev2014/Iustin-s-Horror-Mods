@@ -168,7 +168,9 @@ public final class RecoveryService {
         if (entry == null || !entry.conflict()) {
             return false;
         }
-        if (forceRestoreOriginal && !player.setGameMode(entry.original())) {
+        if (forceRestoreOriginal
+                && player.gameMode.getGameModeForPlayer() != entry.original()
+                && !player.setGameMode(entry.original())) {
             return false;
         }
         journal.removeGameModeEntry(player.getUUID());
