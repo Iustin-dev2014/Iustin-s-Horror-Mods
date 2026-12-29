@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.entity;
 
 import com.iustin.thewatcher.ai.WatcherAiController;
+import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.mojang.logging.LogUtils;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 
@@ -69,7 +71,13 @@ public final class WatcherEntity extends Monster {
         aiController.load(tag, level().getGameTime());
     }
 
-    public boolean administratorOverride(com.iustin.thewatcher.ai.WatcherState state, long gameTime) {
+    public boolean administratorOverride(ServerPlayer actor, WatcherState state, long gameTime) {
+        if (actor == null
+                || actor.level().isClientSide
+                || !actor.hasPermissions(4)
+                || actor.serverLevel().getServer() != getServer()) {
+            throw new SecurityException("Watcher AI overrides require an OP4 actor on the same server.");
+        }
         return aiController.administratorOverride(state, gameTime);
     }
 
