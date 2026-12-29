@@ -160,31 +160,40 @@ public final class RecoveryService {
         flush(server);
     }
 
-    public static boolean resolveGameModeConflict(ServerPlayer player, boolean forceRestoreOriginal) {
-        Objects.requireNonNull(player, "player");
-        MinecraftServer server = player.serverLevel().getServer();
+    public static boolean resolveGameModeConflict(
+            ServerPlayer actor,
+            ServerPlayer target,
+            boolean forceRestoreOriginal
+    ) {
+        requireAdministrator(actor);
+        Objects.requireNonNull(target, "target");
+        MinecraftServer server = actor.serverLevel().getServer();
+        if (target.serverLevel().getServer() != server) {
+            throw new IllegalArgumentException("The target player must belong to the administrator's server.");
+        }
         RecoveryJournalData journal = RecoveryJournalData.get(server);
-        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(player.getUUID()).orElse(null);
+        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(target.getUUID()).orElse(null);
         if (entry == null || !entry.conflict()) {
             return false;
         }
         if (forceRestoreOriginal
-                && player.gameMode.getGameModeForPlayer() != entry.original()
-                && !player.setGameMode(entry.original())) {
+                && target.gameMode.getGameModeForPlayer() != entry.original()
+                && !target.setGameMode(entry.original())) {
             return false;
         }
-        journal.removeGameModeEntry(player.getUUID());
+        journal.removeGameModeEntry(target.getUUID());
         flush(server);
         return true;
     }
 
     public static boolean resolveBlockConflict(
-            MinecraftServer server,
+            ServerPlayer actor,
             UUID entryId,
             boolean forceRestoreOriginal
     ) {
-        Objects.requireNonNull(server, "server");
+        requireAdministrator(actor);
         Objects.requireNonNull(entryId, "entryId");
+        MinecraftServer server = actor.serverLevel().getServer();
         RecoveryJournalData journal = RecoveryJournalData.get(server);
         RecoveryJournalData.BlockMutationEntry entry = journal.getBlockEntry(entryId).orElse(null);
         if (entry == null || !entry.conflict()) {
@@ -268,6 +277,13 @@ public final class RecoveryService {
         } catch (RuntimeException exception) {
             journal.markBlockConflict(entry.id());
             LOGGER.error("Unable to recover world mutation {} safely.", entry.id(), exception);
+        }
+    }
+
+    private static void requireAdministrator(ServerPlayer actor) {
+        Objects.requireNonNull(actor, "actor");
+        if (actor.level().isClientSide || !actor.hasPermissions(4)) {
+            throw new SecurityException("Recovery conflict resolution requires permission level 4.");
         }
     }
 
