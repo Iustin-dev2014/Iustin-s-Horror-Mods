@@ -447,8 +447,7 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;
-          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
           import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
           import net.minecraftforge.eventbus.api.IEventBus;
           import net.minecraftforge.fml.common.Mod;
@@ -897,8 +896,7 @@ jobs:
               }
 
               @SubscribeEvent              public static void attack(LivingAttackEvent e) {                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
-                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                      e.setCanceled(true);
+                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {                      e.setCanceled(true);
                   }
               }
 
@@ -1347,8 +1345,7 @@ jobs:
                       ParticleOptions fx = switch (id) {
                           case 1 -> ParticleTypes.NOTE;
                           case 2 -> ParticleTypes.HAPPY_VILLAGER;
-                          case 3 -> ParticleTypes.HEART;
-                          case 4, 5 -> ParticleTypes.ANGRY_VILLAGER;
+                          case 3 -> ParticleTypes.HEART;                          case 4, 5 -> ParticleTypes.ANGRY_VILLAGER;
                           case 6 -> ParticleTypes.END_ROD;
                           case 7 -> ParticleTypes.PORTAL;
                           case 8 -> ParticleTypes.CRIT;
@@ -1470,7 +1467,8 @@ jobs:
                       boolean weaponized = isWeaponAttack(source, p);
                       if (isTamed()) {
                           if (isOwner(p)) {
-                              burst((ServerLevel) level(), ParticleTypes.HEART, position().add(0, 2.1, 0), 3, 0.3);
+                              if (weaponized && !isActive()) start(p, true);
+                              else burst((ServerLevel) level(), ParticleTypes.HEART, position().add(0, 2.1, 0), 3, 0.3);
                           } else if (weaponized && !isActive()) {
                               start(p, true);
                           } else {
@@ -1797,8 +1795,7 @@ jobs:
                   binOriginal = null;
               }
 
-              public void abort() {
-                  release();
+              public void abort() {                  release();
                   restoreBin();
                   entityData.set(VICTIM, -1);
                   entityData.set(MULTI, false);
@@ -2005,7 +2002,7 @@ jobs:
                       level.addFreshEntity(head);
                       devouredHead = ItemStack.EMPTY;
                   }
-                  bloodPool = position().add(forwardVec().scale(4.8));
+                  bloodPool = position().add(forwardVec().scale(3.2));
                   burst(level, RED, mouth, 150, 0.8);
                   sound(SoundEvents.WARDEN_ATTACK_IMPACT, 3F, 0.55F);
                   sound(SoundEvents.PLAYER_HURT, 2F, 0.55F);
@@ -2247,8 +2244,7 @@ jobs:
                       bin = NbtUtils.readBlockPos(tag.getCompound("BinPos"));
                       binOriginal = NbtUtils.readBlockState(level().holderLookup(Registries.BLOCK), tag.getCompound("BinState"));
                   }
-                  if (tag.hasUUID("Stapan")) {
-                      entityData.set(OWNER, Optional.of(tag.getUUID("Stapan")));
+                  if (tag.hasUUID("Stapan")) {                      entityData.set(OWNER, Optional.of(tag.getUUID("Stapan")));
                       ownerName = tag.getString("StapanNume");
                       mode = tag.getInt("Mod");
                       giftTimer = tag.getInt("Cadou");
@@ -2697,8 +2693,7 @@ jobs:
 
               /** Arunca spre stapan un obiect foarte rar. */
               public static void gift(ServerPlayer p, StalkerEntity s) {
-                  if (!(s.level() instanceof ServerLevel level)) return;
-                  ItemStack stack = new ItemStack(RARE[p.getRandom().nextInt(RARE.length)]);
+                  if (!(s.level() instanceof ServerLevel level)) return;                  ItemStack stack = new ItemStack(RARE[p.getRandom().nextInt(RARE.length)]);
                   Vec3 from = s.position().add(0, 1.4, 0);
                   Vec3 to = p.position().subtract(s.position()).normalize().scale(0.25);
                   ItemEntity item = new ItemEntity(level, from.x, from.y, from.z, stack, to.x, 0.25, to.z);
@@ -3147,8 +3142,7 @@ jobs:
                           shinL.xRot = 0.45F + Math.max(0F, step) * 0.8F;
                           torso.zRot = step * 0.08F;
                           head.xRot = 0.25F;
-                          head.yRot = Choreo.key(t % 46F, 0, 0, 8, -1.4F, 18, -1.4F, 26, 0);
-                          armL.xRot = -step * 0.6F;
+                          head.yRot = Choreo.key(t % 46F, 0, 0, 8, -1.4F, 18, -1.4F, 26, 0);                          armL.xRot = -step * 0.6F;
                       }
                       case LIFT -> {
                           monster.y = Choreo.key(t, 0, 2, 10, 6, 26, -2, 36, 0);                          aim(armR, foreR, feet, 1F);
@@ -3597,8 +3591,7 @@ jobs:
                               rot(m.rightArm, -3.1F, 0, 0);
                               rot(m.leftArm, -3.1F, 0, 0);
                           }
-                      }
-                      case PUNCH1, PUNCH2 -> {
+                      }                      case PUNCH1, PUNCH2 -> {
                           float power = phase == Choreo.Phase.PUNCH2 ? 0.4F
                                   : Choreo.key(t, 0, 0.9F, Choreo.HIT1, 0.9F, 24, 1.3F, 36, 0.4F);                          float kick = Mth.sin(t * 1.6F * SPEED) * 1.1F * power;
                           rot(m.rightArm, -3.1F, 0, 0);
@@ -4047,8 +4040,7 @@ jobs:
           /** Camera de film: o entitate invizibila, doar pe client, care urmareste scena. */
           @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT)
           public class Cinematic {
-              private static StalkerEntity attacker;
-              private static ArmorStand camera;
+              private static StalkerEntity attacker;              private static ArmorStand camera;
               private static CameraType previous;              private static float shake;
               private static float side = 1F;
 
