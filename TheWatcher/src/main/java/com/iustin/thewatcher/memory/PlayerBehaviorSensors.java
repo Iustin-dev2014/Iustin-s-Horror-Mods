@@ -47,11 +47,11 @@ public final class PlayerBehaviorSensors {
 
         int tickCount = player.tickCount;
         long gameTime = player.serverLevel().getGameTime();
-        if (tickCount % ROUTE_SAMPLE_INTERVAL_TICKS == 0) {
+        if (SensorSamplingPolicy.shouldSample(tickCount, ROUTE_SAMPLE_INTERVAL_TICKS)) {
             record(player, ObservationType.ROUTE_POINT, player.blockPosition(), gameTime, "movement");
         }
 
-        if (tickCount % AREA_SAMPLE_INTERVAL_TICKS == 0) {
+        if (SensorSamplingPolicy.shouldSample(tickCount, AREA_SAMPLE_INTERVAL_TICKS)) {
             BlockPos areaCenter = new BlockPos(
                     player.blockPosition().getX() >> 4 << 4,
                     player.blockPosition().getY(),
@@ -60,9 +60,11 @@ public final class PlayerBehaviorSensors {
             record(player, ObservationType.FREQUENT_AREA, areaCenter, gameTime, "visited_chunk");
         }
 
-        if (tickCount % HIDING_SAMPLE_INTERVAL_TICKS == 0
-                && player.isCrouching()
-                && player.getDeltaMovement().horizontalDistanceSqr() <= STATIONARY_SPEED_SQUARED) {
+        if (SensorSamplingPolicy.shouldSample(tickCount, HIDING_SAMPLE_INTERVAL_TICKS)
+                && SensorSamplingPolicy.shouldRecordHiding(
+                        player.isCrouching(),
+                        player.getDeltaMovement().horizontalDistanceSqr()
+                )) {
             record(player, ObservationType.HIDING_LOCATION, player.blockPosition(), gameTime, "crouched_stationary");
         }
     }
