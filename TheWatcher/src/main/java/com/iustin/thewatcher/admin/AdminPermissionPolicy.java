@@ -11,8 +11,4 @@ public final class AdminPermissionPolicy {
     public static boolean isAuthorized(int permissionLevel) {
         return permissionLevel >= REQUIRED_PERMISSION_LEVEL;
     }
-
-    public static boolean isAuthorized(boolean hasRequiredPermission) {
-        return hasRequiredPermission;
-    }
 }
