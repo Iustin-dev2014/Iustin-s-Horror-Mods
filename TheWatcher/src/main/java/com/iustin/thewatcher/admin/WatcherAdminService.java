@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** OP4 authorization boundary for administrative Watcher control operations. */
 public final class WatcherAdminService {
-    public static final int REQUIRED_PERMISSION_LEVEL = 4;
+    public static final int REQUIRED_PERMISSION_LEVEL = AdminPermissionPolicy.REQUIRED_PERMISSION_LEVEL;
 
     private WatcherAdminService() {
         throw new IllegalStateException("Utility class");
@@ -62,7 +62,7 @@ public final class WatcherAdminService {
 
     private static void requireAdministrator(ServerPlayer actor) {
         Objects.requireNonNull(actor, "actor");
-        if (actor.level().isClientSide || !actor.hasPermissions(REQUIRED_PERMISSION_LEVEL)) {
+        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(REQUIRED_PERMISSION_LEVEL))) {
             throw new SecurityException("The Watcher Control Panel requires permission level 4.");
         }
     }
