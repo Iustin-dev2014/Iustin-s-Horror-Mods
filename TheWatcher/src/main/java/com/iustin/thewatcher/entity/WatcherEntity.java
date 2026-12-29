@@ -46,6 +46,12 @@ public final class WatcherEntity extends Monster {
     public void tick() {
         super.tick();
         if (!level().isClientSide) {
+            if (!com.iustin.thewatcher.config.WatcherConfig.SERVER.enabled.get()) {
+                setTarget(null);
+                setAggressive(false);
+                getNavigation().stop();
+                return;
+            }
             EncounterDirector.tick(this);
             aiController.tick(this);
         }
