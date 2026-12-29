@@ -72,19 +72,19 @@ The AI state machine uses an explicit transition graph. Each accepted transition
 
 ## 8. AI and performance
 
-AI transitions are represented as explicit state + transition reason + timestamp. Sensors publish bounded observations; the director consumes snapshots rather than repeatedly scanning all entities. Adaptive intervals and budgets are configurable. No asynchronous access to Level, Entity, or other game-world state.
+AI transitions are represented as explicit state + transition reason + timestamp and persisted in the Watcher entity NBT together with state timers and the next encounter evaluation time. The encounter director consumes bounded server-side player snapshots. Its evaluation interval adapts to candidate count and target Fear, within configured lower and upper bounds. Player perception sensors sample routes, frequent areas, hiding, sleeping, block breaks, and block interactions. Memory timestamps use Overworld game time so retention and adaptive scoring share one clock. Retention pruning is scheduled periodically rather than executed on every observation. No asynchronous access to Level, Entity, or other game-world state.
 
 ## 9. Fear and memory persistence
 
-Player Fear is stored in a separate Overworld SavedData file, keyed by player UUID. The persisted value is bounded to the supported storage range, while the active FearLevel uses the configured maximum. Offline players have no update/decay task, so their Fear remains unchanged. Zero-valued entries are removed to bound storage growth. Behavior memory will use its own schema and configurable retention policy.
+Player Fear is stored in a separate Overworld SavedData file, keyed by player UUID. The persisted value is bounded to the supported storage range, while the active FearLevel uses the configured maximum. Offline players have no update/decay task, so their Fear remains unchanged. Zero-valued entries are removed to bound storage growth. Behavior memory uses a separate versioned SavedData file with per-player retention and observation limits plus a global observation cap. Sensor collection is server-authoritative and can be disabled independently from the overall gameplay enable switch.
 
 ## 10. GameMode ownership
 
-A manipulation record contains player UUID, original GameType, applied GameType, operation ID, timestamp, and ownership/version marker. Before restoration, compare the live GameType and ownership marker. If an external actor changed the mode, mark a conflict and route it to recovery/admin UI rather than overwriting it.
+The recovery journal stores player UUID, original GameType, applied GameType, conflict state, and an interruption/recovery-pending marker. The journal is synchronously flushed before applying a GameMode change. Recovery restores only when the live mode still equals the mod-applied mode; if it already equals the original mode the entry is cleared, and if it differs from both values the external change is preserved and the entry is marked conflicted. Recovery runs on server start/stop, gameplay disable, and player login for interrupted operations. Conflict resolution requires OP4 authorization.
 
 ## 11. World mutation journal
 
-Each reversible mutation stores dimension, position, before-state, after-state, actor/event ID, timestamp, and restoration status. Restore only if current block state equals the recorded after-state and the target chunk is safely available. Block entities and inventories require type-specific snapshots; unsupported modded states are not automatically mutated.
+Each reversible block mutation stores dimension, position, serialized before-state, serialized applied-state, conflict state, and an interruption/recovery-pending marker. The journal is flushed before the block change. Restoration never force-loads chunks and occurs only when the current state still equals the recorded applied state; if the current state equals the original state the entry is cleared, otherwise the external state is preserved as a conflict. Pending entries are retried when their chunk loads. Block-entity states are explicitly rejected until the journal supports block-entity/inventory NBT snapshots. OP4 is required to resolve conflicts.
 
 ## 12. Configuration model
 
@@ -100,11 +100,13 @@ Control Panel access requires OP level 4. Operations that affect other OPs requi
 
 Persist schema version, world identity, active Watcher identity, Fear/memory, encounter state, ritual progress, GameMode ownership, world mutation journal, admin audit, and history.
 
-Recovery is hybrid:
-- Automatically restore only operations proven safe.
-- Surface conflicts in the Control Panel.
-- Preserve unresolved journal entries.
-- Use atomic/transactional writes and backups.
+Recovery is hybrid and journal-driven:
+- Journal intent is synchronously persisted before a GameMode or block mutation is applied.
+- On server shutdown, startup, or gameplay disable, active entries are marked as interrupted and safe restorations are attempted.
+- Offline GameMode entries are restored when the player next logs in; block entries in unloaded chunks are retried when those chunks load.
+- Restoration compares live state against both original and applied values. Conflicts preserve the live external state and remain in the journal for OP4 resolution.
+- Ordinary reconnects and chunk reloads do not restore active operations because recovery-pending state is tracked per journal entry.
+- Block-entity changes are refused until their full NBT state can be journaled.
 - Never infer that a missing entity means every outstanding mutation is safe to reverse.
 
 ## 15. Public API
@@ -113,8 +115,22 @@ Expose stable interfaces for AI state queries/control, Fear queries/updates, spa
 
 ## 16. Build and verification
 
-Independent Gradle build; Java 17 toolchain; Forge 47.4.0 dependency; unit and integration tests; dedicated-server smoke/GameTest execution; Checkstyle static analysis; separate GitHub Actions workflow and JAR artifact. No changes to the MonsterVillager workflow.
+Independent Gradle build; Java 17 toolchain; Forge 47.4.0 dependency; unit tests for persistence, recovery policy, sensor sampling, AI state persistence, adaptive scheduling, and permission policy; dedicated GameTest server execution for world recovery; Checkstyle static analysis; separate GitHub Actions workflow and JAR artifact. Phases 1 and 2 have passing CI on the feature branch. This does not claim a manual multiplayer/live-server smoke test. No changes to the MonsterVillager project or its workflow.
 
 ## 17. Failure handling
 
 Expected failures are surfaced with context and correlation IDs. Never swallow exceptions. World mutation, config reload, admin operations, and persistence must either complete atomically or leave a recoverable journal entry.
+
+
+## 18. Implemented Phase 1–2 details
+
+The current implementation uses:
+- `WorldStateData` for the canonical Watcher UUID and administrator-pinned target.
+- `PlayerFearData` and `PlayerMemoryData` as separate Overworld SavedData stores, both UUID-keyed and bounded.
+- `RecoveryJournalData` + `RecoveryService` for pre-flushed GameMode/block mutation intents and conflict-safe recovery.
+- `WatcherAiController` + entity NBT for persisted AI state/timers.
+- `AdaptiveEncounterScheduler` for bounded encounter reevaluation intervals.
+- `PlayerBehaviorSensors` + `SensorSamplingPolicy` for server-side observation sampling.
+- `AdminPermissionPolicy` and `WatcherAdminService` for the OP4 authorization boundary.
+
+The GameTest server currently exercises safe block restoration and preservation of externally modified blocks. GameMode restore decisions and permission thresholds are covered by unit tests. Full Control Panel, command, audit/history, ritual, Fear HUD, hallucination, and client presentation work remains in later phases.
