@@ -1,0 +1,119 @@
+package com.iustin.thewatcher.memory;
+
+import com.iustin.thewatcher.TheWatcher;
+import com.iustin.thewatcher.config.WatcherConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * Collects bounded, server-authoritative behavioral observations.
+ * No client data is trusted and no world access is performed asynchronously.
+ */
+@Mod.EventBusSubscriber(modid = TheWatcher.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class PlayerBehaviorSensors {
+    private static final int ROUTE_SAMPLE_INTERVAL_TICKS = 200;
+    private static final int AREA_SAMPLE_INTERVAL_TICKS = 1200;
+    private static final int HIDING_SAMPLE_INTERVAL_TICKS = 100;
+    private static final double STATIONARY_SPEED_SQUARED = 0.0025D;
+
+    private PlayerBehaviorSensors() {
+        throw new IllegalStateException("Event subscriber");
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END
+                || !(event.player instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
+            return;
+        }
+
+        int tickCount = player.tickCount;
+        long gameTime = player.serverLevel().getGameTime();
+        if (tickCount % ROUTE_SAMPLE_INTERVAL_TICKS == 0) {
+            record(player, ObservationType.ROUTE_POINT, player.blockPosition(), gameTime, "movement");
+        }
+
+        if (tickCount % AREA_SAMPLE_INTERVAL_TICKS == 0) {
+            BlockPos areaCenter = new BlockPos(
+                    player.blockPosition().getX() >> 4 << 4,
+                    player.blockPosition().getY(),
+                    player.blockPosition().getZ() >> 4 << 4
+            );
+            record(player, ObservationType.FREQUENT_AREA, areaCenter, gameTime, "visited_chunk");
+        }
+
+        if (tickCount % HIDING_SAMPLE_INTERVAL_TICKS == 0
+                && player.isCrouching()
+                && player.getDeltaMovement().horizontalDistanceSqr() <= STATIONARY_SPEED_SQUARED) {
+            record(player, ObservationType.HIDING_LOCATION, player.blockPosition(), gameTime, "crouched_stationary");
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerSleep(PlayerSleepInBedEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.memorySensorsEnabled.get()
+                || event.getOptionalPos().isEmpty()) {
+            return;
+        }
+        BlockPos bedPosition = event.getOptionalPos().orElseThrow();
+        long gameTime = player.serverLevel().getGameTime();
+        record(player, ObservationType.SLEEPING_LOCATION, bedPosition, gameTime, "bed");
+        record(player, ObservationType.BASE_LOCATION, bedPosition, gameTime, "sleeping_base_candidate");
+    }
+
+    @SubscribeEvent
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
+            return;
+        }
+        record(
+                player,
+                ObservationType.PLAYER_ACTION,
+                event.getPos(),
+                player.serverLevel().getGameTime(),
+                "block_break"
+        );
+    }
+
+    @SubscribeEvent
+    public static void onBlockInteraction(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
+            return;
+        }
+        record(
+                player,
+                ObservationType.PLAYER_ACTION,
+                event.getPos(),
+                player.serverLevel().getGameTime(),
+                "block_interaction"
+        );
+    }
+
+    private static void record(
+            ServerPlayer player,
+            ObservationType type,
+            BlockPos position,
+            long gameTime,
+            String detail
+    ) {
+        PlayerMemoryService.record(
+                player.server,
+                player.getUUID(),
+                type,
+                player.serverLevel().dimension().location(),
+                position,
+                gameTime,
+                detail
+        );
+    }
+}
