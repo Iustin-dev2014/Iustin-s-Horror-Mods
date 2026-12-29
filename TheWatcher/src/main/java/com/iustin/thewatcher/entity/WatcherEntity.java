@@ -1,5 +1,6 @@
 package com.iustin.thewatcher.entity;
 
+import com.iustin.thewatcher.ai.WatcherAiController;
 import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.mojang.logging.LogUtils;
@@ -17,6 +18,7 @@ import org.slf4j.Logger;
 
 public final class WatcherEntity extends Monster {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private final WatcherAiController aiController = new WatcherAiController();
 
     public WatcherEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
@@ -44,6 +46,7 @@ public final class WatcherEntity extends Monster {
         super.tick();
         if (!level().isClientSide) {
             EncounterDirector.tick(this);
+            aiController.tick(this);
         }
     }
 
