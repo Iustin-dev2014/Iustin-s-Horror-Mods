@@ -447,8 +447,7 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-          import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;          import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
           import net.minecraftforge.eventbus.api.IEventBus;
           import net.minecraftforge.fml.common.Mod;
           import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -897,8 +896,7 @@ jobs:
 
               @SubscribeEvent              public static void attack(LivingAttackEvent e) {                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
                           && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {                      e.setCanceled(true);
-                  }
-              }
+                  }              }
 
               /** Ordine din chat: "!vino", "!give @s diamond", "!omoara zombie". */
               @SubscribeEvent
@@ -1244,11 +1242,15 @@ jobs:
                   entityData.set(GUARDIAN, value);
                   ServerLevel level = (ServerLevel) level();
                   Vec3 c = position().add(0, 1.4, 0);
-                  burst(level, ParticleTypes.TOTEM_OF_UNDYING, c, 180, 0.9);
-                  burst(level, ParticleTypes.END_ROD, c, 90, 1.2);
-                  burst(level, CYAN, c, 80, 1.4);
-                  burst(level, GOLD, c, 80, 1.4);
-                  level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+                  if (isBrutal() && !value) {
+                      burst(level, RED, c, 180, 0.9);
+                  } else {
+                      burst(level, ParticleTypes.TOTEM_OF_UNDYING, c, 180, 0.9);
+                      burst(level, ParticleTypes.END_ROD, c, 90, 1.2);
+                      burst(level, CYAN, c, 80, 1.4);
+                      burst(level, GOLD, c, 80, 1.4);
+                      level.sendParticles(ParticleTypes.FLASH, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+                  }
                   if (value) {
                       sound(SoundEvents.TOTEM_USE, 1.5F, 1F);
                       sound(SoundEvents.ENDER_DRAGON_GROWL, 1.5F, 1.5F);
@@ -1347,8 +1349,7 @@ jobs:
               }
               private static final String[][] TALK = {                  { // salut
                       "Hmm. Ai venit. Te asteptam de trei minute si patru zile.",
-                      "Salut, stapane. Am pastrat un loc langa composter. Pentru altcineva.",
-                      "Buna! Azi zambesc doar cu gura.",
+                      "Salut, stapane. Am pastrat un loc langa composter. Pentru altcineva.",                      "Buna! Azi zambesc doar cu gura.",
                       "Ma bucur sa te vad. Cu toti ochii.",
                       "Hrmm! Adica: buna ziua.",
                       "Stapane! Nu am facut nimic. Inca." },
@@ -1484,6 +1485,8 @@ jobs:
               private void start(LivingEntity p, boolean weaponized) {
                   ownerDesignatedTarget = false;
                   ServerLevel level = (ServerLevel) level();
+                  entityData.set(BRUTAL, weaponized);
+                  refreshDimensions();
                   if (isGuardian()) setGuardian(false);
                   ejectPassengers();
                   p.stopRiding();
@@ -1499,8 +1502,6 @@ jobs:
                   entityData.set(FACING, yawOf(-dx, -dz));
                   entityData.set(VICTIM, p.getId());
                   entityData.set(SMILING, false);
-                  entityData.set(BRUTAL, weaponized);
-                  refreshDimensions();
                   held = p;
                   freeze(p, true);
                   setPhase(weaponized ? Choreo.Phase.WEAPON_TRANSFORM : Choreo.Phase.TRANSFORM);
@@ -1797,8 +1798,7 @@ jobs:
 
               @Override
               public void remove(RemovalReason reason) {                  if (!level().isClientSide && isActive()) {
-                      release();
-                      restoreBin();
+                      release();                      restoreBin();
                   }
                   super.remove(reason);
               }
@@ -1925,7 +1925,7 @@ jobs:
                       return;
                   }
                   if (phase == Choreo.Phase.WEAPON_TRANSFORM) {
-                      transform(level, t);
+                      brutalTransform(level, t);
                       if (t == 1) victimSay(victim, "Ai ales arma. Acum o sa afli cat de putin te ajuta.");
                       if (t == 22) victimSay(victim, "Nu te mai zbate. Aud fiecare bataie a inimii tale.");
                       if (t == 44) victimSay(victim, "Uita-te bine la mine. Asta e ultima ta sansa sa fugi.");
@@ -1935,6 +1935,7 @@ jobs:
                   if (phase == Choreo.Phase.DEVOUR_GRAB) {
                       if (victim.getVehicle() != this) victim.startRiding(this, true);
                       if (t == 2) victimSay(victim, "Te-am prins. Nu exista niciun loc in care sa te ascunzi acum.");
+                      if (t % 5 == 0) burst(level, RED, position().add(0, 1.8, 0), 10, 0.45);
                       if (t == 17) victimSay(victim, "Poti sa strigi. Satul nu te mai aude.");
                       if (t >= phase.length) setPhase(Choreo.Phase.DEVOUR);
                       return;
@@ -1942,6 +1943,7 @@ jobs:
                   if (phase == Choreo.Phase.DEVOUR) {
                       if (victim.getVehicle() != this) victim.startRiding(this, true);
                       if (t == 3) victimSay(victim, "O sa te inghit de viu. Vreau sa simti fiecare secunda.");
+                      if (t % 3 == 0) burst(level, RED, position().add(forwardVec().scale(0.65)).add(0, 2.0, 0), 14, 0.3);
                       if (t == 20) victimSay(victim, "Arma ta a fost curajoasa. Tu nu ai fost destul.");
                       if (t >= 34) {
                           devouredHead = playerHead(victim);
@@ -1990,7 +1992,7 @@ jobs:
                       level.addFreshEntity(head);
                       devouredHead = ItemStack.EMPTY;
                   }
-                  bloodPool = position().add(forwardVec().scale(2.0));
+                  bloodPool = position().add(forwardVec().scale(3.2));
                   burst(level, RED, mouth, 150, 0.8);
                   sound(SoundEvents.WARDEN_ATTACK_IMPACT, 3F, 0.55F);
                   sound(SoundEvents.PLAYER_HURT, 2F, 0.55F);
@@ -2004,6 +2006,17 @@ jobs:
                       level.sendParticles(RED, x, bloodPool.y + 0.08, z, 3, 0.12, 0.025, 0.12, 0.005);
                   }
                   level.sendParticles(RED, bloodPool.x, bloodPool.y + 0.12, bloodPool.z, 10, 0.35, 0.04, 0.35, 0.005);
+              }
+
+              private void brutalTransform(ServerLevel level, int t) {
+                  if (t == 8 || t == 14 || t == 20 || t == 28) sound(SoundEvents.BONE_BLOCK_BREAK, 2F, 0.5F);
+                  if (t % 3 == 0 && t < Choreo.APPEAR) burst(level, RED, position().add(0, 1.4, 0), 18, 0.45);
+                  if (t == Choreo.APPEAR) {
+                      sound(SoundEvents.WARDEN_EMERGE, 2F, 1.4F);
+                      burst(level, RED, position().add(0, 1.8, 0), 220, 1.0);
+                  }
+                  if (t > Choreo.APPEAR && t % 4 == 0) burst(level, RED, position().add(0, 2.0, 0), 12, 0.35);
+                  if (t == 36) sound(SoundEvents.WARDEN_ROAR, 3F, 0.8F);
               }
 
               private void transform(ServerLevel level, int t) {
@@ -2247,8 +2260,7 @@ jobs:
                       rage(level);
                       return;                  }
                   if (isTamed()) {
-                      friend(level);
-                      return;
+                      friend(level);                      return;
                   }
                   Player p = level().getNearestPlayer(this, 16);
                   if (p == null || p.isSpectator()) return;
@@ -2697,8 +2709,7 @@ jobs:
                       case "cadou" -> run(p, s, Net.Action.GIFT, "", 0);                      case "stop" -> {
                           if (parts.length == 1) run(p, s, Net.Action.STOP, "", 0);
                           else execute(p, s, text);
-                      }
-                      case "omoara" -> {
+                      }                      case "omoara" -> {
                           if (parts.length < 2) {
                               run(p, s, Net.Action.KILL_HOSTILES, "", 0);
                               return;
@@ -3147,8 +3158,7 @@ jobs:
                           monster.z = Choreo.key(t, 0, 0, 16, 3, Choreo.HIT1, -6, 28, -2, 36, 0);
                           aim(armL, foreL, feet, Choreo.key(t, 4, 1, 10, 0));
                           armL.zRot += Choreo.key(t, 6, 0, 16, -1.2F, 26, -0.4F);
-                          float[] fist = path(t, new float[]{0, 14, 17, Choreo.HIT1, 24, 30, 36},
-                                  new float[][]{{1.2F, 2.6F, 0.6F}, {-0.7F, 4.3F, 1.0F}, {-0.8F, 4.4F, 1.0F},
+                          float[] fist = path(t, new float[]{0, 14, 17, Choreo.HIT1, 24, 30, 36},                                  new float[][]{{1.2F, 2.6F, 0.6F}, {-0.7F, 4.3F, 1.0F}, {-0.8F, 4.4F, 1.0F},
                                           {1.6F, 2.05F, 0F}, {1.6F, 1.75F, 0F}, {0.7F, 3.0F, 0.6F}, {0.6F, 3.4F, 0.6F}});
                           aim(armR, foreR, fist, 1F);                          this.fist(fistR, armR, Choreo.key(t, 2, 0, 12, 1.15F, Choreo.HIT1, 1.4F, 30, 1F));
                           head.xRot = Choreo.key(t, 6, 0.2F, 16, -0.6F, Choreo.HIT1, 0.8F, 30, 0.2F);
@@ -3597,8 +3607,7 @@ jobs:
           cat > $J/ClientSetup.java <<'EOF'
           package com.horror.monstervillager.client;
 
-          import com.horror.monstervillager.MonsterMod;
-          import com.mojang.blaze3d.platform.InputConstants;          import net.minecraft.client.KeyMapping;
+          import com.horror.monstervillager.MonsterMod;          import com.mojang.blaze3d.platform.InputConstants;          import net.minecraft.client.KeyMapping;
           import net.minecraft.client.model.geom.ModelLayerLocation;
           import net.minecraft.resources.ResourceLocation;
           import net.minecraftforge.api.distmarker.Dist;
