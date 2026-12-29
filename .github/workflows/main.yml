@@ -24,7 +24,7 @@ jobs:
 
       - name: Fisiere Gradle si resurse
         run: |
-          mkdir -p mod && cd mod
+          mkdir -p MonsterVillager && cd MonsterVillager
           J=src/main/java/com/horror/monstervillager
           R=src/main/resources
           mkdir -p $J/client $R/META-INF $R/assets/monstervillager/lang $R/assets/monstervillager/models/item $R/assets/monstervillager/textures/entity $R/assets/monstervillager/textures/item $R/data/monstervillager/damage_type $R/data/monstervillager/recipes $R/data/monstervillager/advancements $R/data/minecraft/tags/damage_type
@@ -191,7 +191,7 @@ jobs:
 
       - name: Generare texturi
         run: |
-          cd mod
+          cd MonsterVillager
           cat > textures.py <<'EOF'
           import zlib, struct, random, math
 
@@ -441,7 +441,7 @@ jobs:
 
       - name: Cod Java - logica
         run: |
-          cd mod
+          cd MonsterVillager
           J=src/main/java/com/horror/monstervillager
 
           cat > $J/MonsterMod.java <<'EOF'
@@ -961,7 +961,7 @@ jobs:
 
       - name: Cod Java - monstrul si prietenia
         run: |
-          cd mod
+          cd MonsterVillager
           J=src/main/java/com/horror/monstervillager
 
           cat > $J/StalkerEntity.java <<'EOF'
@@ -2848,7 +2848,7 @@ jobs:
 
       - name: Cod Java - model si animatii
         run: |
-          cd mod
+          cd MonsterVillager
           J=src/main/java/com/horror/monstervillager/client
 
           cat > $J/StalkerModel.java <<'EOF'
@@ -3771,7 +3771,7 @@ jobs:
 
       - name: Cod Java - panou, taste, camera
         run: |
-          cd mod
+          cd MonsterVillager
           J=src/main/java/com/horror/monstervillager/client
 
           cat > $J/ClientSetup.java <<'EOF'
@@ -4450,12 +4450,12 @@ jobs:
 
       - name: Compilare mod
         run: |
-          cd mod
+          cd MonsterVillager
           gradle build --stacktrace
 
       - name: Incarca .jar
         uses: actions/upload-artifact@v4
         with:
           name: monstervillager-mod
-          path: mod/build/libs/*.jar
+          path: MonsterVillager/build/libs/*.jar
           if-no-files-found: error
