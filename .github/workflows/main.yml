@@ -567,12 +567,12 @@ jobs:
           import java.util.function.Supplier;
 
           public class Net {
-              private static final String VERSION = "2";
+              private static final String VERSION = "3";
               public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
                       new ResourceLocation(MonsterMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
               /** Butoanele din GUI. */
-              public enum Action { OPEN, COMMAND, MODE, TRANSFORM, CALL, GIFT, RELEASE, STOP, KILL, KILL_HOSTILES, KILL_MANY }
+              public enum Action { OPEN, COMMAND, MODE, TRANSFORM, CALL, GIFT, RELEASE, STOP, KILL, KILL_HOSTILES, KILL_MANY, EMOTE, TALK }
 
               public record ActionMsg(Action action, UUID monster, String arg, int target) {
                   static void write(ActionMsg m, FriendlyByteBuf b) {
@@ -625,16 +625,6 @@ jobs:
                   }
               }
 
-              public record KillAll(UUID monster) {
-                  static void write(KillAll m, FriendlyByteBuf b) { b.writeUUID(m.monster()); }
-
-                  static KillAll read(FriendlyByteBuf b) { return new KillAll(b.readUUID()); }
-
-                  static void handle(KillAll m, Supplier<NetworkEvent.Context> ctx) {
-                      Extra.handle(m, ctx);
-                  }
-              }
-
               public static void register() {
                   CHANNEL.registerMessage(0, ActionMsg.class, ActionMsg::write, ActionMsg::read, ActionMsg::handle,
                           Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -642,8 +632,6 @@ jobs:
                           Optional.of(NetworkDirection.PLAY_TO_CLIENT));
                   CHANNEL.registerMessage(2, LogMsg.class, LogMsg::write, LogMsg::read, LogMsg::handle,
                           Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-                  CHANNEL.registerMessage(3, KillAll.class, KillAll::write, KillAll::read, KillAll::handle,
-                          Optional.of(NetworkDirection.PLAY_TO_SERVER));
               }
 
               public static void send(ServerPlayer p, Object msg) {
@@ -985,6 +973,7 @@ jobs:
               private static final EntityDataAccessor<Boolean> GUARDIAN = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               /** Modul cu 6 maini: mai multe tinte deodata. */
               private static final EntityDataAccessor<Boolean> MULTI = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
+              private static final EntityDataAccessor<Integer> EMOTE = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.INT);
               private static final ResourceKey<DamageType> COMPOST_DAMAGE =
                       ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(MonsterMod.ID, "punch"));
               private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.9F, 0.02F, 0.02F), 1.8F);
@@ -1059,12 +1048,14 @@ jobs:
                   entityData.define(SMILING, false);
                   entityData.define(GUARDIAN, false);
                   entityData.define(MULTI, false);
+                  entityData.define(EMOTE, 0);
               }
 
               @Override
               public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
                   super.onSyncedDataUpdated(key);
                   if (PHASE.equals(key)) stateTicks = 0;
+                  if (EMOTE.equals(key)) emoteTicks = 0;
                   if (GUARDIAN.equals(key)) {
                       refreshDimensions();
                       setMaxUpStep(isGuardian() ? 1.2F : 0.6F);
@@ -1223,7 +1214,7 @@ jobs:
 
               /** Pune o tinta la coada; executia porneste cand e liber. */
               public boolean command(LivingEntity target) {
-                  if (!validTarget(this, target) || target.level() != level() || targets.size() >= 30) return false;
+                  if (!validTarget(this, target) || target.level() != level() || targets.size() >= 512) return false;
                   if (target == held || targets.contains(target.getUUID()) || target.getUUID().equals(rival)) return false;
                   if (group.contains(target) || waiting.contains(target)) return false;
                   targets.add(target.getUUID());
@@ -1234,6 +1225,126 @@ jobs:
                   targets.clear();
                   cancelDuel();
                   if (isActive()) abort();
+              }
+
+              // ------------------------------------------------------------ animatii si dialog
+
+              private int emoteSeq;
+              public int emoteTicks;
+              public static final int EMOTE_LENGTH = 60;
+
+              public int emoteId() { return entityData.get(EMOTE) % 100; }
+
+              public void emote(int id) {
+                  if (isActive() || id < 1 || id > 12) return;
+                  emoteSeq = (emoteSeq + 1) % 1000;
+                  entityData.set(EMOTE, emoteSeq * 100 + id);
+              }
+
+              private void emoteStep() {
+                  if (emoteId() == 0) return;
+                  emoteTicks++;
+                  if (level().isClientSide) return;
+                  if (emoteTicks >= EMOTE_LENGTH || isActive()) {
+                      entityData.set(EMOTE, 0);
+                      return;
+                  }
+                  ServerLevel level = (ServerLevel) level();
+                  int id = emoteId();
+                  if (emoteTicks == 1) {
+                      SoundEvent s = switch (id) {
+                          case 1, 2, 9 -> SoundEvents.VILLAGER_CELEBRATE;
+                          case 3, 11 -> SoundEvents.VILLAGER_YES;
+                          case 4 -> SoundEvents.VILLAGER_NO;
+                          case 5 -> SoundEvents.WARDEN_ROAR;
+                          case 6 -> SoundEvents.BEACON_ACTIVATE;
+                          case 7, 8 -> SoundEvents.ENDERMAN_TELEPORT;
+                          case 10 -> SoundEvents.ZOMBIE_VILLAGER_CONVERTED;
+                          default -> SoundEvents.EVOKER_PREPARE_SUMMON;
+                      };
+                      sound(s, 1.5F, 1F);
+                  }
+                  if (emoteTicks % 5 == 0) {
+                      ParticleOptions fx = switch (id) {
+                          case 1 -> ParticleTypes.NOTE;
+                          case 2 -> ParticleTypes.HAPPY_VILLAGER;
+                          case 3 -> ParticleTypes.HEART;
+                          case 4, 5 -> ParticleTypes.ANGRY_VILLAGER;
+                          case 6 -> ParticleTypes.END_ROD;
+                          case 7 -> ParticleTypes.PORTAL;
+                          case 8 -> ParticleTypes.CRIT;
+                          case 9 -> ParticleTypes.TOTEM_OF_UNDYING;
+                          case 10 -> ParticleTypes.SMOKE;
+                          case 11 -> ParticleTypes.ENCHANT;
+                          default -> ParticleTypes.SOUL_FIRE_FLAME;
+                      };
+                      burst(level, fx, position().add(0, 2.2, 0), 8, 0.6);
+                  }
+              }
+
+              private static final String[][] TALK = {
+                  { // salut
+                      "Hmm. Ai venit. Te asteptam de trei minute si patru zile.",
+                      "Salut, stapane. Am pastrat un loc langa composter. Pentru altcineva.",
+                      "Buna! Azi zambesc doar cu gura.",
+                      "Ma bucur sa te vad. Cu toti ochii.",
+                      "Hrmm! Adica: buna ziua.",
+                      "Stapane! Nu am facut nimic. Inca." },
+                  { // glume
+                      "De ce nu joaca golemul de fier ascunselea? Rugineste de emotie.",
+                      "Am spus o gluma unui creeper. A explodat de ras.",
+                      "Ce face un schelet la targ? Nimic, n-are stomac pentru asta.",
+                      "Enderman-ul nu ma place. Zice ca ma uit prea mult la el.",
+                      "Vand smaralde. Glumeam. Le mananc.",
+                      "Cum numesti un zombie politicos? Imposibil." },
+                  { // povesti
+                      "Odata am fost un satean obisnuit. Cam zece minute.",
+                      "In pestera de sub sat ceva imi raspundea. Era ecoul. Cred.",
+                      "Fierarul m-a vazut fara masca. Acum vinde in alta dimensiune.",
+                      "Am dormit intr-un pat odata. Patul inca tremura.",
+                      "Clopotul din sat suna singur cand trec eu. Ii place de mine.",
+                      "Am numarat toate usile din sat. Una lipseste. Nu intreba." },
+                  { // groaza
+                      "Ai auzit? Ceva a ras sub podea. Nu eram eu. De data asta.",
+                      "Nu te uita in spate. Glumesc. Uita-te. Sau nu.",
+                      "Noaptea iti numar pasii. Azi ai facut 4012.",
+                      "Torta din stanga ta tocmai a clipit.",
+                      "Cineva bate din interiorul composterului.",
+                      "Umbra mea are program separat." },
+                  { // complimente
+                      "Ai o casa frumoasa. Patru pereti, foarte curajos.",
+                      "Lupti bine. Aproape la fel de bine ca o gaina furioasa.",
+                      "Esti stapanul meu preferat. Si singurul ramas.",
+                      "Imi place sabia ta. Straluceste cand te sperii.",
+                      "Ai crescut mult de cand m-ai imblanzit.",
+                      "Pe tine nu te-as pune in composter. Niciodata." },
+                  { // sfaturi
+                      "Nu sapa drept in jos. Nici drept in sus. Sapa cu umilinta.",
+                      "Pune torte. Eu vad oricum, tu nu.",
+                      "Tine mereu un bucket de apa la tine.",
+                      "Daca auzi fas, nu intreba cine e.",
+                      "Doarme devreme. Phantomii sunt nepoliticosi.",
+                      "Nu da diamantele tale unui strain. Da-mi-le mie." },
+                  { // filozofie
+                      "Daca un bloc cade si nimeni nu il vede, e totusi nisip.",
+                      "Sunt monstru sau satean? Depinde de pret.",
+                      "Composterul primeste tot si nu judeca pe nimeni.",
+                      "Timpul trece. Douazeci de tick-uri pe secunda, fara intoarcere.",
+                      "Fiecare sat are un secret. Eu sunt al acestuia.",
+                      "Smaraldul nu aduce fericirea. Aduce carti cu Mending." },
+                  { // foame
+                      "Mi-e foame. Nu de paine.",
+                      "Un morcov ar fi bun. Unul de aur, mai bun.",
+                      "Am gustat un cartof otravit. Am cerut inca unul.",
+                      "Supa de ciuperci? Doar daca ciupercile nu tipa.",
+                      "Tortul e o minciuna. L-am mancat eu.",
+                      "Fermierul imi arunca paine si fuge. Relatie frumoasa." }
+              };
+
+              public void talk(ServerPlayer p, int category) {
+                  if (category < 0 || category >= TALK.length) return;
+                  say(p, "Villager", TALK[category][random.nextInt(TALK[category].length)]);
+                  sound(SoundEvents.VILLAGER_YES, 1F, 0.6F);
               }
 
               private void nextTarget(ServerLevel level) {
@@ -1249,7 +1360,7 @@ jobs:
                   List<LivingEntity> many = new ArrayList<>();
                   for (UUID uid : targets) {
                       if (level.getEntity(uid) instanceof LivingEntity e && !(e instanceof Player) && !(e instanceof EnderDragon)
-                              && validTarget(this, e) && distanceTo(e) <= 80) {
+                              && validTarget(this, e) && distanceTo(e) <= 190) {
                           many.add(e);
                       }
                   }
@@ -1261,7 +1372,7 @@ jobs:
                   // 3) o singura tinta: exact ca inainte
                   UUID id = targets.poll();
                   if (id == null) return;
-                  if (!(level.getEntity(id) instanceof LivingEntity e) || !validTarget(this, e) || distanceTo(e) > 80) return;
+                  if (!(level.getEntity(id) instanceof LivingEntity e) || !validTarget(this, e) || distanceTo(e) > 190) return;
                   if (e instanceof EnderDragon) {
                       // prea mare pentru composter: il loveste direct
                       burst(level, ParticleTypes.EXPLOSION_EMITTER, e.position(), 3, 2);
@@ -1521,6 +1632,12 @@ jobs:
                       {"Mai comentati?", "Da! Ai maini prea multe!"},
                       {"Am cate una pentru fiecare.", "Bine, bine, ne cerem scuze!"},
                       {"Scuzele se primesc ca ingrasamant.", "NUUU!"}
+                              , {"Cine a zis ca am prea multe maini?", "Vecinul! A fost vecinul!"},
+                              {"Vecinul e deja sub tine.", "Salut..."},
+                              {"Stati cuminti, se framanta compostul.", "Vreau la mama golem!"},
+                              {"Mama golem nu raspunde la apeluri.", "Atunci lasa un mesaj!"},
+                              {"Mesajul e: PUMN.", "Ce mesaj scurt!"},
+                              {"Aveti ceva de declarat?", "Ca miroase urat aici!"}
               };
 
               private void quarrel() {
@@ -1907,6 +2024,11 @@ jobs:
               @Override
               public void aiStep() {
                   super.aiStep();
+                  emoteStep();
+                  if (!level().isClientSide && isAlive() && !isActive() && isTamed() && random.nextInt(2400) == 0) {
+                      ServerPlayer chat = owner();
+                      if (chat != null && chat.level() == level() && distanceTo(chat) < 16) talk(chat, random.nextInt(TALK.length));
+                  }
                   if (level().isClientSide || isActive() || !isAlive()) return;
                   ServerLevel level = (ServerLevel) level();
                   if (getVehicle() instanceof StalkerEntity) return; // prins de alt Monster Villager
@@ -2263,12 +2385,27 @@ jobs:
                           }
                       }
                       case KILL_HOSTILES -> {
+                          // 16x16 chunk-uri in jurul monstrului: aceeasi secventa completa ca la atacul normal
+                          net.minecraft.world.level.ChunkPos c = s.chunkPosition();
+                          net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(
+                                  (c.x - 8) * 16, s.level().getMinBuildHeight(), (c.z - 8) * 16,
+                                  (c.x + 8) * 16, s.level().getMaxBuildHeight(), (c.z + 8) * 16);
                           int count = 0;
-                          for (LivingEntity e : s.level().getEntitiesOfClass(LivingEntity.class, s.getBoundingBox().inflate(32, 12, 32),
+                          for (LivingEntity e : s.level().getEntitiesOfClass(LivingEntity.class, area,
                                   e -> StalkerEntity.isThreat(s, e))) {
                               if (s.command(e)) count++;
                           }
-                          tell(p, count == 0 ? "Nu vad niciun monstru in jur." : "Vanatoare! " + count + " tinte.");
+                          tell(p, count == 0 ? "Nu vad niciun monstru in 16x16 chunks." : "Vanatoare mare! " + count + " tinte.");
+                      }
+                      case EMOTE -> {
+                          try {
+                              s.emote(Integer.parseInt(arg));
+                          } catch (NumberFormatException ignored) { }
+                      }
+                      case TALK -> {
+                          try {
+                              s.talk(p, Integer.parseInt(arg));
+                          } catch (NumberFormatException ignored) { }
                       }
                       case KILL_MANY -> {
                           int count = 0;
@@ -2928,6 +3065,45 @@ jobs:
 
               @Override
               protected void setupRotations(StalkerEntity e, PoseStack pose, float age, float yaw, float partial) {
+                  int emId = e.emoteId();
+                  if (emId > 0 && !e.isActive()) {
+                      float emT = e.emoteTicks + partial;
+                      float in = Mth.clamp(Math.min(emT / 8F, (StalkerEntity.EMOTE_LENGTH - emT) / 8F), 0F, 1F);
+                      float wave = Mth.sin(emT * 0.5F);
+                      switch (emId) {
+                          case 1 -> { // dans
+                              pose.translate(wave * 0.3F * in, Math.abs(wave) * 0.25F * in, 0);
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(wave * 45F * in));
+                          }
+                          case 2 -> pose.translate(0, Math.abs(Mth.sin(emT * 0.3F)) * 0.9F * in, 0); // sarituri
+                          case 3 -> { // plecaciune
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180F - yaw));
+                              pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-55F * in));
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180F));
+                          }
+                          case 4 -> pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(Mth.sin(emT * 1.1F) * 35F * in)); // refuz
+                          case 5 -> pose.scale(1F + 0.45F * in, 1F + 0.45F * in, 1F + 0.45F * in); // furie
+                          case 6 -> pose.translate(0, (1.2F + wave * 0.15F) * in, 0); // levitatie
+                          case 7 -> pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(emT * 36F)); // vartej
+                          case 8 -> { // salt peste cap
+                              float f = Mth.clamp((emT - 10F) / 30F, 0F, 1F);
+                              pose.translate(0, Mth.sin(f * Mth.PI) * 1.5F + 1F, 0);
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180F - yaw));
+                              pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(f * 360F));
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180F));
+                              pose.translate(0, -1F, 0);
+                          }
+                          case 9 -> { // legananat
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180F - yaw));
+                              pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(Mth.sin(emT * 0.3F) * 20F * in));
+                              pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw - 180F));
+                          }
+                          case 10 -> pose.translate(Mth.sin(emT * 2.7F) * 0.08F * in, 0, Mth.cos(emT * 3.1F) * 0.08F * in); // tremurat
+                          case 11 -> pose.scale(1F + 0.3F * in, 1F - 0.45F * in, 1F + 0.3F * in); // turtit
+                          case 12 -> pose.scale(1F - 0.3F * in, 1F + 0.8F * in, 1F - 0.3F * in); // intins
+                          default -> { }
+                      }
+                  }
                   float k = morph(e, partial);
                   if (k < 1F) {
                       pose.translate(0, Mth.sin(k * Mth.PI) * 0.8F, 0);
@@ -3344,10 +3520,10 @@ jobs:
                   left = (width - W) / 2;
                   top = Math.max(2, (height - H) / 2);
                   command = null;
-                  String[] tabs = {"Comenzi", "Actiuni", "Tinte"};
-                  for (int i = 0; i < 3; i++) {
+                  String[] tabs = {"Comenzi", "Actiuni", "Tinte", "Dialog", "Animatii"};
+                  for (int i = 0; i < tabs.length; i++) {
                       int index = i;
-                      Button b = button(tabs[i], left + 8 + i * 102, top + 30, 100, () -> {
+                      Button b = button(tabs[i], left + 8 + i * 61, top + 30, 60, () -> {
                           tab = index;
                           scroll = 0;
                           confirmRelease = false;
@@ -3357,7 +3533,29 @@ jobs:
                   }
                   if (tab == 0) commandTab();
                   else if (tab == 1) actionTab();
-                  else targetTab();
+                  else if (tab == 2) targetTab();
+                  else if (tab == 3) talkTab();
+                  else emoteTab();
+              }
+
+              private void talkTab() {
+                  String[] names = {"Salut", "Gluma", "Poveste", "Groaza", "Compliment", "Sfat", "Filozofie", "Foame"};
+                  for (int i = 0; i < names.length; i++) {
+                      String id = String.valueOf(i);
+                      button(names[i], left + 8 + (i % 4) * 77, top + 60 + (i / 4) * 22, 74, () -> send(Net.Action.TALK, id, 0));
+                  }
+              }
+
+              private void emoteTab() {
+                  String[] names = {"Dans", "Sarituri", "Plecaciune", "Refuz", "Furie", "Levitatie",
+                          "Vartej", "Salt", "Leganat", "Tremurat", "Turtit", "Intins"};
+                  for (int i = 0; i < names.length; i++) {
+                      String id = String.valueOf(i + 1);
+                      button(names[i], left + 8 + (i % 3) * 102, top + 60 + (i / 3) * 24, 100, () -> {
+                          send(Net.Action.EMOTE, id, 0);
+                          onClose();
+                      });
+                  }
               }
 
               private void commandTab() {
@@ -3453,7 +3651,7 @@ jobs:
                   });
                   addRenderableWidget(search);
                   setInitialFocus(search);
-                  button("Toti monstrii", left + 178, top + 55, 134, () -> {
+                  button("Toti (16x16)", left + 178, top + 55, 134, () -> {
                       send(Net.Action.KILL_HOSTILES, "", 0);
                       onClose();
                   });
@@ -3523,12 +3721,14 @@ jobs:
                           + (state.busy() ? " | ocupat" : ""), left + W / 2, top + 16, 0xAAAAAA);
                   if (tab == 0) {
                       drawLog(g, top + 128, top + H - 6);
+                  } else if (tab == 3) {
+                      drawLog(g, top + 108, top + H - 6);
                   } else if (tab == 1) {
                       g.drawCenteredString(font, "G = panou   |   Shift + click dreapta = panou", left + W / 2, top + 182, 0x9977BB);
                       g.drawCenteredString(font, "Zbor: WASD, Space sus, Z jos, Ctrl turbo", left + W / 2, top + 194, 0x9977BB);
                       g.drawCenteredString(font, "Chat: !vino  !stai  !omoara zombie  !give @s apple", left + W / 2, top + 206, 0x9977BB);
                   } else {
-                      g.drawCenteredString(font, "Bifeaza victimele, apoi OK (rotita = lista)", left + W / 2, top + H - 11, 0x888888);
+                      if (tab == 2) g.drawCenteredString(font, "Bifeaza victimele, apoi OK (rotita = lista)", left + W / 2, top + H - 11, 0x888888);
                   }
                   super.render(g, mouseX, mouseY, partial);
               }
@@ -3713,350 +3913,6 @@ jobs:
               }
           }
           EOF
-
-      - name: Extindere v5 (dialoguri, taburi, ucide tot)
-        run: |
-          cd mod
-          J=src/main/java/com/horror/monstervillager
-
-          cat > $J/Extra.java <<'EOF'
-          package com.horror.monstervillager;
-
-          import net.minecraft.ChatFormatting;
-          import net.minecraft.network.FriendlyByteBuf;
-          import net.minecraft.network.chat.Component;
-          import net.minecraft.resources.ResourceLocation;
-          import net.minecraft.server.level.ServerLevel;
-          import net.minecraft.server.level.ServerPlayer;
-          import net.minecraft.world.entity.Entity;
-          import net.minecraft.world.entity.LivingEntity;
-          import net.minecraft.world.entity.MobCategory;
-          import net.minecraft.world.entity.monster.Enemy;
-          import net.minecraftforge.eventbus.api.SubscribeEvent;
-          import net.minecraftforge.fml.common.Mod;
-          import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-          import net.minecraftforge.network.NetworkDirection;
-          import net.minecraftforge.network.NetworkEvent;
-          import net.minecraftforge.network.NetworkRegistry;
-          import net.minecraftforge.network.simple.SimpleChannel;
-
-          import java.util.ArrayList;
-          import java.util.List;
-          import java.util.Optional;
-          import java.util.UUID;
-          import java.util.function.Supplier;
-
-          /** Butonul care ucide toti monstrii pe 16x16 chunk-uri. */
-          @Mod.EventBusSubscriber(modid = MonsterMod.ID, bus = Mod.EventBusSubscriber.Bus.MOD)
-          public class Extra {
-              public static void killAll(UUID monster) {
-                  Net.CHANNEL.sendToServer(new Net.KillAll(monster));
-              }
-
-              public static void handle(Net.KillAll m, Supplier<NetworkEvent.Context> ctx) {
-                  ctx.get().enqueueWork(() -> {
-                      ServerPlayer p = ctx.get().getSender();
-                      if (p == null) return;
-                      ServerLevel level = p.serverLevel();
-                      if (!(level.getEntity(m.monster()) instanceof StalkerEntity s) || !s.isOwner(p)) return;
-                      // 16x16 chunk-uri, centrate pe chunk-ul jucatorului
-                      int cx = p.chunkPosition().x;
-                      int cz = p.chunkPosition().z;
-                      List<LivingEntity> victims = new ArrayList<>();
-                      for (Entity e : level.getAllEntities()) {
-                          if (!(e instanceof LivingEntity living) || !living.isAlive()) continue;
-                          int dx = living.chunkPosition().x - cx;
-                          int dz = living.chunkPosition().z - cz;
-                          if (dx < -8 || dx > 7 || dz < -8 || dz > 7) continue;
-                          boolean monster = living instanceof StalkerEntity other
-                                  ? !other.isTamed()
-                                  : living instanceof Enemy || living.getType().getCategory() == MobCategory.MONSTER;
-                          if (monster) victims.add(living);
-                      }
-                      for (LivingEntity victim : victims) {
-                          if (victim instanceof StalkerEntity wild) wild.stopAll();
-                          victim.kill();
-                      }
-                      p.sendSystemMessage(Component.literal("Am ucis " + victims.size() + " monstri pe 16x16 chunk-uri.")
-                              .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
-                  });
-                  ctx.get().setPacketHandled(true);
-              }
-          }
-          EOF
-
-          cat > $J/Dialogues.java <<'EOF'
-          package com.horror.monstervillager;
-
-          import net.minecraft.ChatFormatting;
-          import net.minecraft.network.chat.Component;
-          import net.minecraft.server.level.ServerLevel;
-          import net.minecraft.server.level.ServerPlayer;
-          import net.minecraft.world.entity.Entity;
-          import net.minecraftforge.event.entity.living.LivingEvent;
-          import net.minecraftforge.eventbus.api.SubscribeEvent;
-          import net.minecraftforge.fml.common.Mod;
-          import net.minecraftforge.registries.ForgeRegistries;
-
-          import java.util.HashMap;
-          import java.util.Map;
-          import java.util.UUID;
-
-          /** Replici diferite pentru fiecare mob: prins | izbit | tarat | final. */
-          @Mod.EventBusSubscriber(modid = MonsterMod.ID)
-          public class Dialogues {
-              private static final Map<String, String[]> LINES = new HashMap<>();
-              private static final Map<UUID, String> LAST = new HashMap<>();
-
-              private static void add(String mob, String grab, String slam, String drag, String end) {
-                  LINES.put(mob, new String[]{grab, slam, drag, end});
-              }
-
-              static {
-                  add("zombie", "Grrr... creieeer? NU, al meu nu!", "Mi-a cazut un brat!", "Eram deja mort, lasa-ma!", "Macar... de data asta... dorm.");
-                  add("husk", "Sunt uscat, nu ma strange!", "Ma fac praf la propriu!", "Nisipul meu drag...", "Intoarce-ma in desert...");
-                  add("drowned", "Glub! Am tridentul undeva!", "Mi-a iesit apa din urechi!", "Du-ma macar spre rau!", "Glub... glub...");
-                  add("skeleton", "Hei! Oasele mele!", "CRAC! Aia era coasta!", "Nu-mi ajung la arc!", "Ma demontez ca un puzzle...");
-                  add("stray", "Frigul meu nu te sperie?!", "M-am spart ca gheata!", "Sageti inghetate, ajutor!", "Ma topesc...");
-                  add("wither_skeleton", "Indraznesti, muritorule?!", "Sabia mea de piatra!", "Fortareata o sa afle!", "Nether... primeste-ma...");
-                  add("creeper", "Ssss... daca ma strangi, explodez!", "SSSS- au, mi-a trecut cheful!", "Nici macar nu pot sa sasai!", "Ssss... pfff.");
-                  add("spider", "Am opt picioare, fug cu toate!", "Acum am sapte picioare!", "Panza mea! Unde e panza?!", "Gata cu tesutul...");
-                  add("cave_spider", "Te musc! Te otravesc!", "Veninul meu s-a varsat!", "Mina mea intunecoasa...", "Sss... prea mic pentru asta...");
-                  add("enderman", "NU TE UITA LA MINE!", "De ce nu ma pot teleporta?!", "Blocul meu! Mi-am scapat blocul!", "Vwoop... adio...");
-                  add("witch", "Te blestem, urato!", "Potiunile mele s-au spart!", "Iti fac o vraja de negi!", "Cazanul... ramane... nespalat...");
-                  add("slime", "Blob?! BLOB!", "SPLOSH!", "Ma intind ca guma!", "Blub... plici.");
-                  add("magma_cube", "Frigi la maini, sa stii!", "PFSSS!", "Las urme de lava!", "Ma racesc...");
-                  add("blaze", "Am sa te prajesc!", "Mi-au sarit betele!", "Fumul meu... se stinge!", "Ultima scanteie...");
-                  add("ghast", "Uaaaa! Sunt prea mare!", "Buhuuu, m-a lovit!", "Plang cu lacrimi de ghast!", "Uaaa... aaa...");
-                  add("phantom", "Trebuia sa dormi, nu sa ma prinzi!", "Aripile mele!", "Eu zbor, nu ma tarasc!", "Noapte buna... pentru totdeauna.");
-                  add("pillager", "Capitane! Sunt atacat!", "Arbaleta mea!", "Incep un raid, iti promit!", "Steagul... duceti steagul...");
-                  add("vindicator", "Te tai cu toporul!", "Toporul meu a zburat!", "Johnny nu uita!", "Conacul meu...");
-                  add("evoker", "Vexi! VEXI! Unde sunteti?!", "Coltii magici n-au mers!", "Am un totem, parca...", "Nu... mai aveam vraji...");
-                  add("piglin", "Iti dau aur, lasa-ma!", "Au, ratul meu!", "Aurul meu cade pe jos!", "Oink... ce pierdere...");
-                  add("zombified_piglin", "Fratilor, pe el!", "Jumatatea buna ma doare!", "Sabia mea de aur!", "Grohh...");
-                  add("hoglin", "GROOH! Te iau in colti!", "Coltii mei!", "Padurea stacojie ma asteapta!", "Grooh...");
-                  add("villager", "Hmm?! Esti ruda cu mine?!", "Hrrm! Fara reduceri pentru tine!", "Golem! GOLEM!", "Toate smaraldele... pentru nimic...");
-                  add("wandering_trader", "Am oferte! Nu vrei oferte?!", "Lamele mele!", "Iti dau un cactus gratis!", "Stoc... epuizat...");
-                  add("iron_golem", "APARAT SATUL. EROARE!", "FIER INDOIT.", "PUTERE IN SCADERE.", "SATUL... FARA... PAZNIC...");
-                  add("snow_golem", "Am bulgari si nu mi-e frica!", "Mi-a zburat dovleacul!", "Las dara de zapada!", "Ma topesc...");
-                  add("warden", "*bataie de inima furioasa*", "*urlet care zguduie pamantul*", "*adulmeca disperat*", "*inima se opreste*");
-                  add("pig", "GUIIIT! Nu sunt friptura!", "Guit guit, spatele!", "Aveam un morcov de terminat!", "Oink...");
-                  add("cow", "Muuu?! Ce-am facut?!", "MUUU! Laptele s-a facut frisca!", "Vreau inapoi la iarba!", "Muu...");
-                  add("sheep", "Beee! Lasa-mi lana!", "Beeee! M-am ciufulit!", "Turma mea ma cauta!", "Bee...");
-                  add("chicken", "COTCODAC! Ouale mele!", "Mi-au zburat penele!", "Dau din aripi degeaba!", "Cot... cot...");
-                  add("wolf", "Grrr! Te musc de glezna!", "Schelaaau!", "Haita mea te va gasi!", "Auuuuu...");
-                  add("cat", "MIAU! Am noua vieti!", "Fsss! Asta a fost a doua viata!", "Ma zgarii pe toti!", "Mai am opt... sau nu?");
-                  add("horse", "Nihaha! Nu ma lega!", "Potcoava mea!", "Eu trebuia sa galopez!", "Nihh...");
-                  add("player", "STAI! Sunt jucator, nu mob!", "Ecranul meu tremura!", "Ma prind de orice bloc!", "Respawn, vin!");
-                  add("monster_villager", "Tu?! Un frate de-al meu?!", "Lovesti exact ca tata!", "Satul asta e al meu!", "Se va ridica altul...");
-              }
-
-              /** Ce ii raspunde monstrul fiecarui mob: la inceput | la final. */
-              private static final Map<String, String[]> TAUNTS = new HashMap<>();
-
-              private static void taunt(String mob, String start, String end) {
-                  TAUNTS.put(mob, new String[]{start, end});
-              }
-
-              static {
-                  taunt("zombie", "Creierul tau? Nici nu l-am gasit.", "Acum chiar ca esti mort.");
-                  taunt("husk", "Te scutur de nisip imediat.", "Praf erai, praf ramai.");
-                  taunt("drowned", "Iti storc toata apa din tine.", "Inapoi la fund... de composter.");
-                  taunt("skeleton", "Oase! Bune de ingrasamant.", "Faina de oase, gratis.");
-                  taunt("stray", "Frigul tau? Eu sunt mai rece.", "S-a spart gheata.");
-                  taunt("wither_skeleton", "Aici nu esti in fortareata ta.", "Nether-ul nu te mai primeste.");
-                  taunt("creeper", "Explodeaza. Te provoc.", "Niciun bum. Ce dezamagire.");
-                  taunt("spider", "Opt picioare, zero scapare.", "Iti mai tes eu o panza? Nu.");
-                  taunt("cave_spider", "Muscatura aia m-a gadilat.", "Mic, otravit si compostat.");
-                  taunt("enderman", "Ma uit la tine. SI CE?", "Teleporteaza-te acum, daca poti.");
-                  taunt("witch", "Blestemele sunt treaba MEA.", "Vraja ta a expirat.");
-                  taunt("slime", "Te fac gem.", "Din tine ies doar bilute.");
-                  taunt("magma_cube", "Frigi? Eu ard de nervi.", "S-a racit supa.");
-                  taunt("blaze", "Te sting ca pe o lumanare.", "Raman betele. Multumesc.");
-                  taunt("ghast", "Mare, dar incapi. Te indes.", "Gata cu plansul.");
-                  taunt("phantom", "Azi NU dorm si TU nu zbori.", "Aterizare fortata.");
-                  taunt("pillager", "Ai atacat satul gresit.", "Raidul tau se incheie aici.");
-                  taunt("vindicator", "Toporul nu te ajuta.", "Johnny a plecat acasa.");
-                  taunt("evoker", "Cheama-ti vexii, ii iau si pe ei.", "Totemul tau nu a venit.");
-                  taunt("piglin", "Tine-ti aurul, vreau pumni.", "Schimb incheiat.");
-                  taunt("zombified_piglin", "Cheama-ti fratii, am maini destule.", "Liniste in turma.");
-                  taunt("hoglin", "Coltii aia sunt de jucarie.", "Slanina de Nether.");
-                  taunt("villager", "Ruda? Eu am iesit din cosciug, tu din pat.", "Pret final: tu.");
-                  taunt("wandering_trader", "Nu cumpar nimic.", "Magazin inchis.");
-                  taunt("iron_golem", "Paznic? Pe tine cine te pazeste?", "Fier vechi la reciclat.");
-                  taunt("snow_golem", "Un om de zapada curajos.", "A venit primavara.");
-                  taunt("warden", "Ma auzi bine? PERFECT.", "Liniste. In sfarsit.");
-                  taunt("pig", "Vino, purcelus.", "Fara friptura, doar compost.");
-                  taunt("cow", "Mugi cat vrei.", "Iaurt de composter.");
-                  taunt("sheep", "Azi te tund eu.", "Pulover gata.");
-                  taunt("chicken", "Cotcodac si tie.", "Omleta amanata.");
-                  taunt("wolf", "Haita ta e urmatoarea.", "Culcat. Definitiv.");
-                  taunt("cat", "Noua vieti? Am timp.", "Numaratoarea s-a terminat.");
-                  taunt("horse", "Azi galopezi in composter.", "Cursa s-a incheiat.");
-                  taunt("player", "Toti zic ca sunt jucatori.", "Apasa Respawn.");
-                  taunt("monster_villager", "Exista un singur monstru aici: EU.", "Impostorul a fost eliminat.");
-              }
-
-              @SubscribeEvent
-              public static void tick(LivingEvent.LivingTickEvent e) {
-                  if (!(e.getEntity() instanceof StalkerEntity s) || !(s.level() instanceof ServerLevel level)) return;
-                  if (!s.isActive()) {
-                      LAST.remove(s.getUUID());
-                      return;
-                  }
-                  int index = switch (s.phase().name()) {
-                      case "GRAB" -> 0;
-                      case "SLAM" -> 1;
-                      case "DRAG" -> 2;
-                      case "PUNCH1" -> 3;
-                      default -> -1;
-                  };
-                  if (index < 0) return;
-                  Entity victim = level.getEntity(s.victimId());
-                  // la atacul cu 6 maini vorbeste de fiecare data alta victima
-                  if (s.isMulti() && !s.getPassengers().isEmpty()) {
-                      victim = s.getPassengers().get(index % s.getPassengers().size());
-                  }
-                  if (victim == null) return;
-                  String key = victim.getId() + ":" + index;
-                  if (key.equals(LAST.put(s.getUUID(), key))) return;
-
-                  var id = ForgeRegistries.ENTITY_TYPES.getKey(victim.getType());
-                  String type = id == null ? "" : id.getPath();
-                  String name = victim.getName().getString();
-                  String[] lines = LINES.get(type);
-                  String line;
-                  if (lines != null) {
-                      line = lines[index];
-                  } else {
-                      String[][] other = {
-                              {"Eu, %s, nu meritam asta!", "%s zice: AU!", "Nimeni nu taraste un %s!", "Asa se termina un %s..."},
-                              {"Departe de %s, creatura!", "Ai turtit un %s!", "Un %s cere ajutor!", "Ultimul cuvant de %s..."},
-                              {"De ce tocmai un %s?!", "Oasele de %s trosnesc!", "%s se zbate cu disperare!", "Tineti minte: %s a fost aici..."}
-                      };
-                      line = String.format(other[Math.floorMod(type.hashCode(), other.length)][index], name);
-                  }
-                  say(level, s, name, ChatFormatting.YELLOW, line);
-
-                  if (index == 0 || index == 3 || (index == 1 && s.isMulti())) {
-                      String[] taunts = TAUNTS.get(type);
-                      int end = index == 3 ? 1 : 0;
-                      String answer = taunts != null ? taunts[end]
-                              : String.format(end == 0 ? "Un %s? Ai ales ziua gresita." : "Adio, %s.", name);
-                      say(level, s, "Monster Villager", ChatFormatting.RED, answer);
-                  }
-              }
-
-              private static void say(ServerLevel level, StalkerEntity s, String who, ChatFormatting color, String text) {
-                  Component message = Component.literal("<" + who + "> ").withStyle(color)
-                          .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
-                  ServerPlayer owner = s.owner();
-                  for (ServerPlayer p : level.players()) {
-                      if (p != owner && p.distanceToSqr(s) >= 32 * 32) continue;
-                      p.sendSystemMessage(message);
-                      if (p == owner) Net.send(p, new Net.LogMsg(message));
-                  }
-              }
-          }
-          EOF
-
-          cat > extend.py <<'PY'
-          import re
-
-          PATH = 'src/main/java/com/horror/monstervillager/client/CommandScreen.java'
-          src = open(PATH, encoding='utf-8').read()
-
-          def swap(old, new):
-              global src
-              pattern = r'\s*'.join(re.escape(part) for part in old.split())
-              src, n = re.subn(pattern, lambda m: new, src, count=1)
-              if n != 1:
-                  raise SystemExit('Nu am gasit in CommandScreen: ' + old)
-
-          swap('package com.horror.monstervillager.client;',
-               'package com.horror.monstervillager.client;\n\nimport com.horror.monstervillager.Extra;')
-
-          swap('String[] tabs = {"Comenzi", "Actiuni", "Tinte"};',
-               'String[] tabs = {"Cmd", "Actiuni", "Tinte", "Magie", "Lume", "Mobi", "Iteme"};')
-          swap('for (int i = 0; i < 3; i++) { int index = i; Button b = button(tabs[i], left + 8 + i * 102, top + 30, 100,',
-               'for (int i = 0; i < tabs.length; i++) {\n int index = i;\n Button b = button(tabs[i], left + 7 + i * 44, top + 30, 43,')
-          swap('else targetTab();', 'else if (tab == 2) targetTab();\n else extraTab();')
-
-          swap('top + 201, 200,', 'top + 201, 90,')
-          swap('button("Goleste", left + 212, top + 201, 100, () -> { selected.clear(); rebuildWidgets(); });',
-               'button("Goleste", left + 100, top + 201, 54, () -> { selected.clear(); rebuildWidgets(); });\n'
-               '        button("\u00a7cUCIDE TOT 16x16 CHUNKS", left + 156, top + 201, 156, () -> {\n'
-               '            Extra.killAll(state.monster());\n'
-               '            onClose();\n'
-               '        });')
-
-          swap('} else { g.drawCenteredString(font, "Bifeaza',
-               '} else if (tab > 2) {\n drawLog(g, top + 150, top + H - 6);\n } else {\n g.drawCenteredString(font, "Bifeaza')
-
-          METHOD = r'''private void extraTab() {
-                  String[][][] pages = {
-                      { // Magie
-                          {"Viteza", "effect give @s speed 600 3"}, {"Saritura", "effect give @s jump_boost 600 3"},
-                          {"Putere", "effect give @s strength 600 4"}, {"Rezistenta", "effect give @s resistance 600 4"},
-                          {"Antifoc", "effect give @s fire_resistance 600"}, {"Apa", "effect give @s water_breathing 600"},
-                          {"Noaptea vad", "effect give @s night_vision 600"}, {"Invizibil", "effect give @s invisibility 600"},
-                          {"Regenerare", "effect give @s regeneration 600 3"}, {"Vieti +", "effect give @s health_boost 600 4"},
-                          {"Satul", "effect give @s saturation 10 10"}, {"Lin jos", "effect give @s slow_falling 600"},
-                          {"Miner rapid", "effect give @s haste 600 3"}, {"Erou sat", "effect give @s hero_of_the_village 600 4"},
-                          {"Nivel +30", "experience add @s 30 levels"}, {"Sterge tot", "effect clear @s"}
-                      },
-                      { // Lume
-                          {"Rasarit", "time set 23000"}, {"Amiaza", "time set noon"},
-                          {"Apus", "time set 12000"}, {"Miezul nopt", "time set midnight"},
-                          {"Ploaie", "weather rain"}, {"Senin", "weather clear"},
-                          {"Stop timp", "gamerule doDaylightCycle false"}, {"Porneste", "gamerule doDaylightCycle true"},
-                          {"Pastrez inv", "gamerule keepInventory true"}, {"Fara grief", "gamerule mobGriefing false"},
-                          {"Pasnic", "difficulty peaceful"}, {"Greu", "difficulty hard"},
-                          {"Fulger", "execute at @s run summon lightning_bolt ^ ^ ^8"}, {"Spectator", "gamemode spectator"},
-                          {"Acasa", "execute at @s run setworldspawn ~ ~ ~"}, {"Seed", "seed"}
-                      },
-                      { // Mobi
-                          {"Lup", "execute at @s run summon wolf ^ ^ ^3"}, {"Pisica", "execute at @s run summon cat ^ ^ ^3"},
-                          {"Cal", "execute at @s run summon horse ^ ^ ^3 {Tame:1b}"}, {"Golem", "execute at @s run summon iron_golem ^ ^ ^4"},
-                          {"Satean", "execute at @s run summon villager ^ ^ ^3"}, {"Negustor", "execute at @s run summon wandering_trader ^ ^ ^3"},
-                          {"Vaca", "execute at @s run summon cow ^ ^ ^3"}, {"Axolotl", "execute at @s run summon axolotl ^ ^ ^3"},
-                          {"Zombie", "execute at @s run summon zombie ^ ^ ^6"}, {"Schelet", "execute at @s run summon skeleton ^ ^ ^6"},
-                          {"Creeper", "execute at @s run summon creeper ^ ^ ^8"}, {"Enderman", "execute at @s run summon enderman ^ ^ ^8"},
-                          {"Vrajitoare", "execute at @s run summon witch ^ ^ ^8"}, {"Wither", "execute at @s run summon wither ^ ^4 ^14"},
-                          {"Warden", "execute at @s run summon warden ^ ^ ^12"}, {"Monstru", "execute at @s run summon monstervillager:monster_villager ^ ^ ^6"}
-                      },
-                      { // Iteme
-                          {"Diamante", "give @s diamond 64"}, {"Netherite", "give @s netherite_ingot 64"},
-                          {"Sabie OP", "give @s netherite_sword{Enchantments:[{id:sharpness,lvl:10s},{id:looting,lvl:5s}]}"},
-                          {"Tarnacop OP", "give @s netherite_pickaxe{Enchantments:[{id:efficiency,lvl:10s},{id:fortune,lvl:5s}]}"},
-                          {"Arc OP", "give @s bow{Enchantments:[{id:power,lvl:10s},{id:infinity,lvl:1s}]}"}, {"Sageti", "give @s arrow 64"},
-                          {"Elytra", "give @s elytra"}, {"Rachete", "give @s firework_rocket 64"},
-                          {"Totem", "give @s totem_of_undying"}, {"Mar magic", "give @s enchanted_golden_apple 16"},
-                          {"Friptura", "give @s cooked_beef 64"}, {"Perle", "give @s ender_pearl 16"},
-                          {"TNT", "give @s tnt 64"}, {"Cufar ender", "give @s ender_chest"},
-                          {"Cmd block", "give @s command_block"}, {"Balise", "give @s beacon"}
-                      }
-                  };
-                  String[][] page = pages[tab - 3];
-                  for (int i = 0; i < page.length; i++) {
-                      String cmd = page[i][1];
-                      button(page[i][0], left + 8 + (i % 4) * 77, top + 56 + (i / 4) * 22, 74, () -> send(Net.Action.COMMAND, cmd, 0));
-                  }
-              }
-
-              '''
-          swap('private void actionTab() {', METHOD + 'private void actionTab() {')
-          open(PATH, 'w', encoding='utf-8').write(src)
-
-          # opreste dialogurile vechi, identice pentru toti (le inlocuieste Dialogues.java)
-          PATH = 'src/main/java/com/horror/monstervillager/StalkerEntity.java'
-          src = open(PATH, encoding='utf-8').read()
-          swap('private void quarrel() {',
-               'private void quarrel() {\n        if (true) return; // inlocuit de Dialogues')
-          open(PATH, 'w', encoding='utf-8').write(src)
-          print('Extindere aplicata')
-          PY
-          python3 extend.py
 
       - name: Compilare mod
         run: |
