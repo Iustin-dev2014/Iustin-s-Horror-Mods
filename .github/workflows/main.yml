@@ -447,7 +447,10 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;          import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;
+          import net.minecraftforge.common.ForgeSpawnEggItem;
+          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+          import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
           import net.minecraftforge.eventbus.api.IEventBus;
           import net.minecraftforge.fml.common.Mod;
           import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -894,9 +897,12 @@ jobs:
                   }
               }
 
-              @SubscribeEvent              public static void attack(LivingAttackEvent e) {                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
-                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {                      e.setCanceled(true);
-                  }              }
+              @SubscribeEvent              public static void attack(LivingAttackEvent e) {
+                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
+                          && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                      e.setCanceled(true);
+                  }
+              }
 
               /** Ordine din chat: "!vino", "!give @s diamond", "!omoara zombie". */
               @SubscribeEvent
@@ -1347,9 +1353,12 @@ jobs:
                       burst(level, fx, position().add(0, 2.2, 0), 8, 0.6);
                   }
               }
-              private static final String[][] TALK = {                  { // salut
+
+              private static final String[][] TALK = {
+                  { // salut
                       "Hmm. Ai venit. Te asteptam de trei minute si patru zile.",
-                      "Salut, stapane. Am pastrat un loc langa composter. Pentru altcineva.",                      "Buna! Azi zambesc doar cu gura.",
+                      "Salut, stapane. Am pastrat un loc langa composter. Pentru altcineva.",
+                      "Buna! Azi zambesc doar cu gura.",
                       "Ma bucur sa te vad. Cu toti ochii.",
                       "Hrmm! Adica: buna ziua.",
                       "Stapane! Nu am facut nimic. Inca." },
@@ -1797,11 +1806,14 @@ jobs:
               }
 
               @Override
-              public void remove(RemovalReason reason) {                  if (!level().isClientSide && isActive()) {
-                      release();                      restoreBin();
+              public void remove(RemovalReason reason) {
+                  if (!level().isClientSide && isActive()) {
+                      release();
+                      restoreBin();
                   }
                   super.remove(reason);
               }
+
               @Override
               public void tick() {
                   noPhysics = isActive();
@@ -1935,16 +1947,16 @@ jobs:
                   if (phase == Choreo.Phase.DEVOUR_GRAB) {
                       if (victim.getVehicle() != this) victim.startRiding(this, true);
                       if (t == 2) victimSay(victim, "Te-am prins. Nu exista niciun loc in care sa te ascunzi acum.");
-                      if (t % 5 == 0) burst(level, RED, position().add(0, 1.8, 0), 10, 0.45);
                       if (t == 17) victimSay(victim, "Poti sa strigi. Satul nu te mai aude.");
+                      if (t % 5 == 0) burst(level, RED, position().add(0, 1.8, 0), 10, 0.45);
                       if (t >= phase.length) setPhase(Choreo.Phase.DEVOUR);
                       return;
                   }
                   if (phase == Choreo.Phase.DEVOUR) {
                       if (victim.getVehicle() != this) victim.startRiding(this, true);
                       if (t == 3) victimSay(victim, "O sa te inghit de viu. Vreau sa simti fiecare secunda.");
-                      if (t % 3 == 0) burst(level, RED, position().add(forwardVec().scale(0.65)).add(0, 2.0, 0), 14, 0.3);
                       if (t == 20) victimSay(victim, "Arma ta a fost curajoasa. Tu nu ai fost destul.");
+                      if (t % 3 == 0) burst(level, RED, position().add(forwardVec().scale(0.65)).add(0, 2.0, 0), 14, 0.3);
                       if (t >= 34) {
                           devouredHead = playerHead(victim);
                           DamageSource source = new DamageSource(level.registryAccess()
@@ -1956,11 +1968,6 @@ jobs:
                           release();
                           setPhase(Choreo.Phase.SPIT);
                       }
-                      return;
-                  }
-                  if (phase == Choreo.Phase.SPIT) {
-                      if (t == 7) spitHead(level);
-                      if (t >= phase.length) setPhase(Choreo.Phase.AFTER);
                   }
               }
 
@@ -2258,15 +2265,18 @@ jobs:
                   if (getVehicle() instanceof StalkerEntity) return; // prins de alt Monster Villager
                   if (provoked > 0) {
                       rage(level);
-                      return;                  }
+                      return;
+                  }
                   if (isTamed()) {
-                      friend(level);                      return;
+                      friend(level);
+                      return;
                   }
                   Player p = level().getNearestPlayer(this, 16);
                   if (p == null || p.isSpectator()) return;
                   getLookControl().setLookAt(p, 60F, 60F);
                   Vec3 toMe = position().subtract(p.position()).normalize();
-                  boolean watched = p.getViewVector(1F).dot(toMe) > 0.55;                  double dist = distanceTo(p);
+                  boolean watched = p.getViewVector(1F).dot(toMe) > 0.55;
+                  double dist = distanceTo(p);
                   if (watched) {
                       getNavigation().stop();
                       yBodyRot = yHeadRot;
@@ -2706,14 +2716,17 @@ jobs:
                       case "stai" -> run(p, s, Net.Action.MODE, "1", 0);
                       case "pazeste" -> run(p, s, Net.Action.MODE, "2", 0);
                       case "transforma" -> run(p, s, Net.Action.TRANSFORM, "", 0);
-                      case "cadou" -> run(p, s, Net.Action.GIFT, "", 0);                      case "stop" -> {
+                      case "cadou" -> run(p, s, Net.Action.GIFT, "", 0);
+                      case "stop" -> {
                           if (parts.length == 1) run(p, s, Net.Action.STOP, "", 0);
                           else execute(p, s, text);
-                      }                      case "omoara" -> {
+                      }
+                      case "omoara" -> {
                           if (parts.length < 2) {
                               run(p, s, Net.Action.KILL_HOSTILES, "", 0);
                               return;
-                          }                          String wanted = parts[1].toLowerCase();
+                          }
+                          String wanted = parts[1].toLowerCase();
                           LivingEntity found = s.level().getEntitiesOfClass(LivingEntity.class, s.getBoundingBox().inflate(48, 24, 48),
                                           e -> StalkerEntity.validTarget(s, e)
                                                   && (e.getName().getString().equalsIgnoreCase(wanted)
@@ -3154,13 +3167,16 @@ jobs:
                               jaw.xRot = 1.2F;
                           }
                       }
-                      case PUNCH1 -> {                          monster.y = Choreo.key(t, 0, 2, 14, -3, 17, -3, Choreo.HIT1, 6, 28, 2);
+                      case PUNCH1 -> {
+                          monster.y = Choreo.key(t, 0, 2, 14, -3, 17, -3, Choreo.HIT1, 6, 28, 2);
                           monster.z = Choreo.key(t, 0, 0, 16, 3, Choreo.HIT1, -6, 28, -2, 36, 0);
                           aim(armL, foreL, feet, Choreo.key(t, 4, 1, 10, 0));
                           armL.zRot += Choreo.key(t, 6, 0, 16, -1.2F, 26, -0.4F);
-                          float[] fist = path(t, new float[]{0, 14, 17, Choreo.HIT1, 24, 30, 36},                                  new float[][]{{1.2F, 2.6F, 0.6F}, {-0.7F, 4.3F, 1.0F}, {-0.8F, 4.4F, 1.0F},
+                          float[] fist = path(t, new float[]{0, 14, 17, Choreo.HIT1, 24, 30, 36},
+                                  new float[][]{{1.2F, 2.6F, 0.6F}, {-0.7F, 4.3F, 1.0F}, {-0.8F, 4.4F, 1.0F},
                                           {1.6F, 2.05F, 0F}, {1.6F, 1.75F, 0F}, {0.7F, 3.0F, 0.6F}, {0.6F, 3.4F, 0.6F}});
-                          aim(armR, foreR, fist, 1F);                          this.fist(fistR, armR, Choreo.key(t, 2, 0, 12, 1.15F, Choreo.HIT1, 1.4F, 30, 1F));
+                          aim(armR, foreR, fist, 1F);
+                          this.fist(fistR, armR, Choreo.key(t, 2, 0, 12, 1.15F, Choreo.HIT1, 1.4F, 30, 1F));
                           head.xRot = Choreo.key(t, 6, 0.2F, 16, -0.6F, Choreo.HIT1, 0.8F, 30, 0.2F);
                           jaw.xRot = Choreo.key(t, 6, 0.3F, 16, 1.3F, Choreo.HIT1, 0.2F);
                           torso.yRot = Choreo.key(t, 4, 0, 16, 0.5F, Choreo.HIT1, -0.35F, 34, 0);
@@ -3602,12 +3618,15 @@ jobs:
 
       - name: Cod Java - panou, taste, camera
         run: |
-          cd mod          J=src/main/java/com/horror/monstervillager/client
+          cd mod
+          J=src/main/java/com/horror/monstervillager/client
 
           cat > $J/ClientSetup.java <<'EOF'
           package com.horror.monstervillager.client;
 
-          import com.horror.monstervillager.MonsterMod;          import com.mojang.blaze3d.platform.InputConstants;          import net.minecraft.client.KeyMapping;
+          import com.horror.monstervillager.MonsterMod;
+          import com.mojang.blaze3d.platform.InputConstants;
+          import net.minecraft.client.KeyMapping;
           import net.minecraft.client.model.geom.ModelLayerLocation;
           import net.minecraft.resources.ResourceLocation;
           import net.minecraftforge.api.distmarker.Dist;
@@ -3929,3 +3948,247 @@ jobs:
               @Override
               public boolean mouseScrolled(double x, double y, double delta) {
                   if (tab == 2) {
+                      scroll -= (int) Math.signum(delta);
+                      rebuildWidgets();
+                      return true;
+                  }
+                  return super.mouseScrolled(x, y, delta);
+              }
+
+              @Override
+              public boolean keyPressed(int key, int scan, int mods) {
+                  if (tab == 0 && command != null && command.isFocused()) {
+                      if (key == 257 || key == 335) {
+                          run();
+                          return true;
+                      }
+                      if ((key == 265 || key == 264) && !HISTORY.isEmpty()) {
+                          history = Math.max(0, Math.min(HISTORY.size(), history + (key == 265 ? -1 : 1)));
+                          command.setValue(history < HISTORY.size() ? HISTORY.get(history) : "");
+                          return true;
+                      }
+                  }
+                  return super.keyPressed(key, scan, mods);
+              }
+
+              @Override
+              public void tick() {
+                  if (command != null) command.tick();
+              }
+
+              @Override
+              public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+                  renderBackground(g);
+                  g.fill(left - 2, top - 2, left + W + 2, top + H + 2, 0xFF8B1FD6);
+                  g.fill(left, top, left + W, top + H, 0xF0100814);
+                  g.fill(left, top, left + W, top + 27, 0xFF26092F);
+                  g.drawCenteredString(font, "\u2620 PANOUL BLESTEMAT \u2620", left + W / 2, top + 5, 0xFF5555);
+                  String modeName = mode == 1 ? "stai" : mode == 2 ? "paza" : "urmeaza";
+                  g.drawCenteredString(font, state.info() + " | " + (guardian ? "Gardian" : "Satean") + " | " + modeName
+                          + (state.busy() ? " | ocupat" : ""), left + W / 2, top + 16, 0xAAAAAA);
+                  if (tab == 0) {
+                      drawLog(g, top + 128, top + H - 6);
+                  } else if (tab == 3) {
+                      drawLog(g, top + 108, top + H - 6);
+                  } else if (tab == 1) {
+                      g.drawCenteredString(font, "G = panou   |   Shift + click dreapta = panou", left + W / 2, top + 182, 0x9977BB);
+                      g.drawCenteredString(font, "Zbor: WASD, Space sus, Z jos, Ctrl turbo", left + W / 2, top + 194, 0x9977BB);
+                      g.drawCenteredString(font, "Chat: !vino  !stai  !omoara zombie  !give @s apple", left + W / 2, top + 206, 0x9977BB);
+                  } else {
+                      if (tab == 2) g.drawCenteredString(font, "Bifeaza victimele, apoi OK (rotita = lista)", left + W / 2, top + H - 11, 0x888888);
+                  }
+                  super.render(g, mouseX, mouseY, partial);
+              }
+
+              private void drawLog(GuiGraphics g, int from, int to) {
+                  g.fill(left + 8, from, left + W - 8, to, 0xFF000000);
+                  List<FormattedCharSequence> lines = new ArrayList<>();
+                  for (Component c : ClientHooks.LOG) lines.addAll(font.split(c, W - 26));
+                  int fit = (to - from - 6) / 10;
+                  if (lines.isEmpty()) {
+                      g.drawString(font, "Spune-mi ce comanda sa fac, stapane...", left + 12, from + 4, 0x6A5A78);
+                      return;
+                  }
+                  int start = Math.max(0, lines.size() - fit);
+                  for (int i = start; i < lines.size(); i++) {
+                      g.drawString(font, lines.get(i), left + 12, from + 4 + (i - start) * 10, 0xDDDDDD);
+                  }
+              }
+          }
+          EOF
+
+          cat > $J/Cinematic.java <<'EOF'
+          package com.horror.monstervillager.client;
+
+          import com.horror.monstervillager.Choreo;
+          import com.horror.monstervillager.MonsterMod;
+          import com.horror.monstervillager.StalkerEntity;
+          import net.minecraft.client.CameraType;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.gui.GuiGraphics;
+          import net.minecraft.client.player.Input;
+          import net.minecraft.util.Mth;
+          import net.minecraft.world.entity.Entity;
+          import net.minecraft.world.entity.decoration.ArmorStand;
+          import net.minecraft.world.level.ClipContext;
+          import net.minecraft.world.phys.HitResult;
+          import net.minecraft.world.phys.Vec3;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.MovementInputUpdateEvent;
+          import net.minecraftforge.client.event.RenderGuiEvent;
+          import net.minecraftforge.client.event.RenderHandEvent;
+          import net.minecraftforge.client.event.ViewportEvent;
+          import net.minecraftforge.event.TickEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+
+          /** Camera de film: o entitate invizibila, doar pe client, care urmareste scena. */
+          @Mod.EventBusSubscriber(modid = MonsterMod.ID, value = Dist.CLIENT)
+          public class Cinematic {
+              private static StalkerEntity attacker;
+              private static ArmorStand camera;
+              private static CameraType previous;
+              private static float shake;
+              private static float side = 1F;
+
+              @SubscribeEvent
+              public static void tick(TickEvent.ClientTickEvent e) {
+                  if (e.phase != TickEvent.Phase.END) return;
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.isPaused()) return;
+                  shake *= 0.8F;
+                  attacker = null;
+                  if (mc.level != null && mc.player != null && mc.player.isAlive()) {
+                      for (Entity en : mc.level.entitiesForRendering()) {
+                          if (en instanceof StalkerEntity s && s.isActive() && s.phase() != Choreo.Phase.AFTER
+                                  && s.victimId() == mc.player.getId()) {
+                              attacker = s;
+                              break;
+                          }
+                      }
+                  }
+                  if (attacker == null) {
+                      stop(mc);
+                      return;
+                  }
+                  Choreo.Phase phase = attacker.phase();
+                  int t = attacker.stateTicks;
+                  shake = Math.max(shake, Choreo.hit(phase, t));
+                  if (phase == Choreo.Phase.TRANSFORM && t == 36) shake = 0.7F;
+                  if (phase == Choreo.Phase.DRAG) shake = Math.max(shake, 0.12F);
+                  move(mc, phase);
+              }
+
+              private static void stop(Minecraft mc) {
+                  if (camera == null) return;
+                  if (mc.player != null) mc.setCameraEntity(mc.player);
+                  if (previous != null) mc.options.setCameraType(previous);
+                  camera = null;
+                  previous = null;
+                  shake = 0F;
+              }
+
+              private static Vec3 clip(Minecraft mc, Vec3 from, Vec3 to) {
+                  HitResult hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+                  if (hit.getType() == HitResult.Type.MISS) return to;
+                  return hit.getLocation().lerp(from, 0.12);
+              }
+
+              private static void move(Minecraft mc, Choreo.Phase phase) {
+                  Vec3 f = attacker.forwardVec();
+                  Vec3 right = new Vec3(f.z, 0, -f.x);
+                  float[] body = Choreo.point(Choreo.victim(phase, attacker.stateTicks), 0F);
+                  boolean atBin = phase == Choreo.Phase.TRIES || phase == Choreo.Phase.PUNCH1 || phase == Choreo.Phase.PUNCH2;
+                  Vec3 focus = attacker.position().add(f.scale(atBin ? 1.1 : body[0] * 0.5)).add(0, atBin ? 2.0 : 1.9, 0);
+                  double distance = atBin ? 4.8 : 6.0;
+                  Vec3 wanted;
+                  if (phase == Choreo.Phase.TRANSFORM) {
+                      wanted = clip(mc, focus, attacker.position().add(f.scale(4)).add(right.scale(1.4)).add(0, 2.2, 0));
+                  } else {
+                      Vec3 a = clip(mc, focus, focus.add(right.scale(distance * side)).add(f.scale(1.0)).add(0, 0.7, 0));
+                      Vec3 b = clip(mc, focus, focus.add(right.scale(-distance * side)).add(f.scale(1.0)).add(0, 0.7, 0));
+                      if (b.distanceTo(focus) > a.distanceTo(focus) + 2) {
+                          side = -side;
+                          a = b;
+                      }
+                      wanted = a;
+                  }
+
+                  boolean first = camera == null;
+                  if (first) {
+                      previous = mc.options.getCameraType();
+                      camera = new ArmorStand(mc.level, wanted.x, wanted.y, wanted.z);
+                  }
+                  float eye = camera.getEyeHeight();
+                  Vec3 old = first ? wanted : camera.position().add(0, eye, 0);
+                  Vec3 now = old.lerp(wanted, first ? 1.0 : 0.2);
+                  Vec3 d = focus.subtract(now);
+                  float yaw = (float) (Mth.atan2(-d.x, d.z) * Mth.RAD_TO_DEG);
+                  float pitch = (float) (-Mth.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * Mth.RAD_TO_DEG);
+                  float lastYaw = first ? yaw : camera.getYRot();
+                  float lastPitch = first ? pitch : camera.getXRot();
+                  yaw = lastYaw + Mth.wrapDegrees(yaw - lastYaw);
+                  camera.setPos(now.x, now.y - eye, now.z);
+                  camera.xo = camera.xOld = old.x;
+                  camera.yo = camera.yOld = old.y - eye;
+                  camera.zo = camera.zOld = old.z;
+                  camera.yRotO = camera.yHeadRotO = lastYaw;
+                  camera.xRotO = lastPitch;
+                  camera.setYRot(yaw);
+                  camera.setXRot(pitch);
+                  camera.yHeadRot = yaw;
+                  mc.options.setCameraType(CameraType.FIRST_PERSON);
+                  if (mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
+              }
+
+              @SubscribeEvent
+              public static void hand(RenderHandEvent e) {
+                  if (camera != null) e.setCanceled(true);
+              }
+
+              @SubscribeEvent
+              public static void angles(ViewportEvent.ComputeCameraAngles e) {
+                  if (attacker == null) return;
+                  float time = (float) (System.currentTimeMillis() % 100000L) / 18F;
+                  e.setPitch(e.getPitch() + Mth.sin(time * 1.7F) * shake * 3.5F);
+                  e.setYaw(e.getYaw() + Mth.cos(time * 2.3F) * shake * 3.5F);
+                  e.setRoll(e.getRoll() + Mth.sin(time * 1.1F) * shake * 7F);
+              }
+
+              @SubscribeEvent
+              public static void input(MovementInputUpdateEvent e) {
+                  if (attacker == null) return;
+                  Input in = e.getInput();
+                  in.leftImpulse = 0;
+                  in.forwardImpulse = 0;
+                  in.up = in.down = in.left = in.right = false;
+                  in.jumping = false;
+                  in.shiftKeyDown = false;
+              }
+
+              @SubscribeEvent
+              public static void overlay(RenderGuiEvent.Post e) {
+                  if (attacker == null) return;
+                  GuiGraphics g = e.getGuiGraphics();
+                  int w = e.getWindow().getGuiScaledWidth();
+                  int h = e.getWindow().getGuiScaledHeight();
+                  int red = (int) (Mth.clamp(shake - 0.3F, 0F, 1F) * 70F);
+                  if (red > 4) g.fill(0, 0, w, h, (red << 24) | 0x8A0000);
+                  int bar = (int) (h * 0.09F);
+                  g.fill(0, 0, w, bar, 0xFF000000);
+                  g.fill(0, h - bar, w, h, 0xFF000000);
+              }
+          }
+          EOF
+
+      - name: Compilare mod
+        run: |
+          cd mod
+          gradle build --stacktrace
+
+      - name: Incarca .jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: monstervillager-mod
+          path: mod/build/libs/*.jar
+          if-no-files-found: error
