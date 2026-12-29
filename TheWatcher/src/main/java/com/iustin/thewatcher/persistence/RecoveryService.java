@@ -127,7 +127,13 @@ public final class RecoveryService {
             return;
         }
 
+        journal.markAllPending();
+        flush(server);
+
         for (RecoveryJournalData.GameModeEntry entry : journal.gameModeEntries()) {
+            if (!entry.recoveryPending()) {
+                continue;
+            }
             ServerPlayer player = server.getPlayerList().getPlayer(entry.playerId());
             if (player != null) {
                 recoverGameMode(player, journal, entry);
@@ -135,6 +141,9 @@ public final class RecoveryService {
         }
 
         for (RecoveryJournalData.BlockMutationEntry entry : journal.blockEntries()) {
+            if (!entry.recoveryPending()) {
+                continue;
+            }
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimension()));
             if (level == null || !level.hasChunkAt(entry.position())) {
                 continue;
@@ -151,7 +160,8 @@ public final class RecoveryService {
         RecoveryJournalData journal = RecoveryJournalData.get(server);
         boolean changed = false;
         for (RecoveryJournalData.BlockMutationEntry entry : journal.blockEntries()) {
-            if (entry.dimension().equals(level.dimension().location())
+            if (entry.recoveryPending()
+                    && entry.dimension().equals(level.dimension().location())
                     && new ChunkPos(entry.position()).equals(chunkPosition)) {
                 recoverBlock(level, journal, entry);
                 changed = true;
@@ -166,7 +176,9 @@ public final class RecoveryService {
         Objects.requireNonNull(player, "player");
         MinecraftServer server = player.serverLevel().getServer();
         RecoveryJournalData journal = RecoveryJournalData.get(server);
-        journal.getGameModeEntry(player.getUUID()).ifPresent(entry -> recoverGameMode(player, journal, entry));
+        journal.getGameModeEntry(player.getUUID())
+                .filter(RecoveryJournalData.GameModeEntry::recoveryPending)
+                .ifPresent(entry -> recoverGameMode(player, journal, entry));
         flush(server);
     }
 
