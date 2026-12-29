@@ -107,7 +107,7 @@ public final class RecoveryGameTests {
                 "A non-OP player must not resolve a GameMode recovery conflict."
         );
 
-        WatcherEntity watcher = helper.spawn(ModEntities.WATCHER.get(), new BlockPos(0, 1, 0));
+        WatcherEntity watcher = helper.spawn(ModEntities.WATCHER.get(), new BlockPos(2, 1, 0));
         assertRejected(
                 helper,
                 () -> WatcherAdminService.overrideAiState(nonOperator, watcher, WatcherState.HUNTING),
