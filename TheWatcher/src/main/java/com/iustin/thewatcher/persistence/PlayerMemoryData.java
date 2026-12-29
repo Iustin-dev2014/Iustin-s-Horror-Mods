@@ -170,10 +170,14 @@ public final class PlayerMemoryData extends SavedData {
         Objects.requireNonNull(playerId, "playerId");
         Objects.requireNonNull(observation, "observation");
         int boundedMaximum = Math.max(1, Math.min(MAX_SUPPORTED_OBSERVATIONS_PER_PLAYER, maximumObservations));
-        Deque<PlayerMemoryObservation> observations = observationsByPlayer.computeIfAbsent(
-                playerId,
-                ignored -> new ArrayDeque<>()
-        );
+        Deque<PlayerMemoryObservation> observations = observationsByPlayer.get(playerId);
+        if (observations == null) {
+            if (observationsByPlayer.size() >= MAX_SUPPORTED_PLAYERS) {
+                throw new IllegalStateException("The Watcher player memory capacity has been reached");
+            }
+            observations = new ArrayDeque<>();
+            observationsByPlayer.put(playerId, observations);
+        }
         if (observation.equals(observations.peekLast())) {
             return;
         }
