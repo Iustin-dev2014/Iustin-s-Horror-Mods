@@ -24,6 +24,7 @@ public final class WatcherConfig {
         public final ForgeConfigSpec.IntValue spawnIntervalTicks;
         public final ForgeConfigSpec.IntValue maximumFear;
         public final ForgeConfigSpec.IntValue maximumWorldChangesPerEvent;
+        public final ForgeConfigSpec.BooleanValue memorySensorsEnabled;
         public final ForgeConfigSpec.IntValue memoryRetentionDays;
         public final ForgeConfigSpec.IntValue maximumObservationsPerPlayer;
         public final ForgeConfigSpec.IntValue auditRetentionDays;
@@ -47,6 +48,11 @@ public final class WatcherConfig {
             builder.push("worldManipulation");
             maximumWorldChangesPerEvent = builder.comment("Maximum world mutations performed by one event.")
                     .defineInRange("maximumChangesPerEvent", 32, 0, 4096);
+            builder.pop();
+
+            builder.push("memory");
+            memorySensorsEnabled = builder.comment("Enable automatic server-side player behavior observation.")
+                    .define("sensorsEnabled", true);
             builder.pop();
 
             builder.push("retention");
