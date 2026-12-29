@@ -447,8 +447,7 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;
-          import net.minecraft.world.item.Rarity;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;
           import net.minecraftforge.common.ForgeSpawnEggItem;
           import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
           import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
@@ -710,7 +709,8 @@ jobs:
           public final class Choreo {
               public enum Phase {
                   NONE(0), TRANSFORM(50), GRAB(44), SLAM(70), REGRAB(30), DRAG(0), LIFT(36),
-                  TRIES(72), PUNCH1(36), PUNCH2(44), AFTER(60), COLLECT(0);
+                  TRIES(72), PUNCH1(36), PUNCH2(44), WEAPON_TRANSFORM(58), DEVOUR_GRAB(34),
+                  DEVOUR(48), SPIT(38), AFTER(60), COLLECT(0);
 
                   public final int length;
                   Phase(int length) { this.length = length; }
@@ -897,8 +897,7 @@ jobs:
                   }
               }
 
-              @SubscribeEvent
-              public static void attack(LivingAttackEvent e) {
+              @SubscribeEvent              public static void attack(LivingAttackEvent e) {
                   if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
                           && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                       e.setCanceled(true);
@@ -988,6 +987,7 @@ jobs:
           import net.minecraft.world.effect.MobEffects;
           import net.minecraft.world.entity.Entity;
           import net.minecraft.world.entity.EntityDimensions;
+          import net.minecraft.world.entity.EquipmentSlot;
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.LivingEntity;
           import net.minecraft.world.entity.Mob;
@@ -1002,6 +1002,10 @@ jobs:
           import net.minecraft.world.entity.decoration.ArmorStand;
           import net.minecraft.world.entity.monster.Enemy;
           import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.entity.projectile.Projectile;
+          import net.minecraft.world.entity.item.ItemEntity;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraft.world.item.Items;
           import net.minecraft.world.level.ChunkPos;
           import net.minecraft.world.level.Level;
           import net.minecraft.world.level.block.Blocks;
@@ -1028,6 +1032,7 @@ jobs:
               private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.OPTIONAL_UUID);
               private static final EntityDataAccessor<Boolean> SMILING = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               private static final EntityDataAccessor<Boolean> GUARDIAN = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
+              private static final EntityDataAccessor<Boolean> BRUTAL = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               /** Modul cu 6 maini: mai multe tinte deodata. */
               private static final EntityDataAccessor<Boolean> MULTI = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               private static final EntityDataAccessor<Integer> EMOTE = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.INT);
@@ -1058,6 +1063,8 @@ jobs:
               private String ownerName = "";
               private final Deque<UUID> targets = new ArrayDeque<>();
               private LivingEntity held;
+              private ItemStack devouredHead = ItemStack.EMPTY;
+              private Vec3 bloodPool = Vec3.ZERO;
 
               // atac multiplu
               private final List<LivingEntity> waiting = new ArrayList<>();
@@ -1104,6 +1111,7 @@ jobs:
                   entityData.define(OWNER, Optional.empty());
                   entityData.define(SMILING, false);
                   entityData.define(GUARDIAN, false);
+                  entityData.define(BRUTAL, false);
                   entityData.define(MULTI, false);
                   entityData.define(EMOTE, 0);
               }
@@ -1118,6 +1126,7 @@ jobs:
                       setMaxUpStep(isGuardian() ? 1.2F : 0.6F);
                       morphTicks = 0;
                   }
+                  if (BRUTAL.equals(key)) refreshDimensions();
               }
 
               public Choreo.Phase phase() { return Choreo.Phase.values()[entityData.get(PHASE)]; }
@@ -1130,6 +1139,7 @@ jobs:
               public String ownerName() { return ownerName; }
               public boolean isSmiling() { return entityData.get(SMILING); }
               public boolean isGuardian() { return entityData.get(GUARDIAN); }
+              public boolean isBrutal() { return entityData.get(BRUTAL); }
               public boolean isMulti() { return entityData.get(MULTI); }
               public int mode() { return mode; }
 
@@ -1347,8 +1357,7 @@ jobs:
                       "Ma bucur sa te vad. Cu toti ochii.",
                       "Hrmm! Adica: buna ziua.",
                       "Stapane! Nu am facut nimic. Inca." },
-                  { // glume
-                      "De ce nu joaca golemul de fier ascunselea? Rugineste de emotie.",
+                  { // glume                      "De ce nu joaca golemul de fier ascunselea? Rugineste de emotie.",
                       "Am spus o gluma unui creeper. A explodat de ras.",
                       "Ce face un schelet la targ? Nimic, n-are stomac pentru asta.",
                       "Enderman-ul nu ma place. Zice ca ma uit prea mult la el.",
@@ -1445,20 +1454,33 @@ jobs:
               public boolean hurt(DamageSource source, float amount) {
                   if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return super.hurt(source, amount);
                   if (!level().isClientSide && source.getEntity() instanceof ServerPlayer p && !p.isSpectator() && p.isAlive()) {
+                      boolean weaponized = isWeaponAttack(source, p);
                       if (isTamed()) {
                           if (isOwner(p)) {
                               burst((ServerLevel) level(), ParticleTypes.HEART, position().add(0, 2.1, 0), 3, 0.3);
+                          } else if (weaponized && !isActive()) {
+                              start(p, true);
                           } else {
                               command(p);
                           }
                       } else if (!isActive()) {
-                          start(p);
+                          start(p, weaponized);
                       }
                   }
                   return false;
               }
 
+              private static boolean isWeaponAttack(DamageSource source, ServerPlayer attacker) {
+                  if (source.getDirectEntity() instanceof Projectile projectile && projectile.getOwner() == attacker) return true;
+                  return source.getDirectEntity() == attacker
+                          && attacker.getMainHandItem().getAttributeModifiers(EquipmentSlot.MAINHAND).containsKey(Attributes.ATTACK_DAMAGE);
+              }
+
               private void start(LivingEntity p) {
+                  start(p, false);
+              }
+
+              private void start(LivingEntity p, boolean weaponized) {
                   ServerLevel level = (ServerLevel) level();
                   if (isGuardian()) setGuardian(false);
                   ejectPassengers();
@@ -1475,9 +1497,10 @@ jobs:
                   entityData.set(FACING, yawOf(-dx, -dz));
                   entityData.set(VICTIM, p.getId());
                   entityData.set(SMILING, false);
+                  entityData.set(BRUTAL, weaponized);
                   held = p;
                   freeze(p, true);
-                  setPhase(Choreo.Phase.TRANSFORM);
+                  setPhase(weaponized ? Choreo.Phase.WEAPON_TRANSFORM : Choreo.Phase.TRANSFORM);
                   p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 10, false, false));
                   burst(level, RED, position().add(0, 1.4, 0), 30, 0.3);
                   sound(SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.5F, 0.5F);
@@ -1759,6 +1782,9 @@ jobs:
                   restoreBin();
                   entityData.set(VICTIM, -1);
                   entityData.set(MULTI, false);
+                  entityData.set(BRUTAL, false);
+                  devouredHead = ItemStack.EMPTY;
+                  bloodPool = Vec3.ZERO;
                   setPhase(Choreo.Phase.NONE);
                   noPhysics = false;
                   setNoGravity(false);
@@ -1798,11 +1824,16 @@ jobs:
                   setXRot(0);
                   if (!level().isClientSide) sequence((ServerLevel) level());
               }
-
               private void sequence(ServerLevel level) {
                   Choreo.Phase phase = phase();
                   int t = stateTicks;
+                  if (phase == Choreo.Phase.WEAPON_TRANSFORM || phase == Choreo.Phase.DEVOUR_GRAB
+                          || phase == Choreo.Phase.DEVOUR || phase == Choreo.Phase.SPIT) {
+                      weaponSequence(level, phase, t);
+                      return;
+                  }
                   if (phase == Choreo.Phase.AFTER) {
+                      if (isBrutal() && t % 4 == 0 && t < 40) bloodPool(level);
                       if (t == 24) sound(SoundEvents.WARDEN_ROAR, 3F, 0.6F);
                       if (t >= phase.length) abort();
                       return;
@@ -1872,6 +1903,99 @@ jobs:
                   } else if (t >= phase.length) {
                       setPhase(Choreo.Phase.values()[phase.ordinal() + 1]);
                   }
+              }
+
+              private void weaponSequence(ServerLevel level, Choreo.Phase phase, int t) {
+                  Entity entity = level.getEntity(victimId());
+                  if (!(entity instanceof LivingEntity victim) || !victim.isAlive() || victim.level() != level
+                          || (victim instanceof ServerPlayer sp && sp.hasDisconnected())) {
+                      if (phase == Choreo.Phase.SPIT) {
+                          if (t >= phase.length) abort();
+                          return;
+                      }
+                      abort();
+                      return;
+                  }
+                  if (phase == Choreo.Phase.WEAPON_TRANSFORM) {
+                      transform(level, t);
+                      if (t == 1) victimSay(victim, "Ai ales arma. Acum o sa afli cat de putin te ajuta.");
+                      if (t == 22) victimSay(victim, "Nu te mai zbate. Aud fiecare bataie a inimii tale.");
+                      if (t == 44) victimSay(victim, "Uita-te bine la mine. Asta e ultima ta sansa sa fugi.");
+                      if (t >= phase.length) setPhase(Choreo.Phase.DEVOUR_GRAB);
+                      return;
+                  }
+                  if (phase == Choreo.Phase.DEVOUR_GRAB) {
+                      if (victim.getVehicle() != this) victim.startRiding(this, true);
+                      if (t == 2) victimSay(victim, "Te-am prins. Nu exista niciun loc in care sa te ascunzi acum.");
+                      if (t == 17) victimSay(victim, "Poti sa strigi. Satul nu te mai aude.");
+                      if (t >= phase.length) setPhase(Choreo.Phase.DEVOUR);
+                      return;
+                  }
+                  if (phase == Choreo.Phase.DEVOUR) {
+                      if (victim.getVehicle() != this) victim.startRiding(this, true);
+                      if (t == 3) victimSay(victim, "O sa te inghit de viu. Vreau sa simti fiecare secunda.");
+                      if (t == 20) victimSay(victim, "Arma ta a fost curajoasa. Tu nu ai fost destul.");
+                      if (t >= 34) {
+                          devouredHead = playerHead(victim);
+                          DamageSource source = new DamageSource(level.registryAccess()
+                                  .registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(COMPOST_DAMAGE), this);
+                          victim.invulnerableTime = 0;
+                          victim.hurt(source, Float.MAX_VALUE);
+                          if (victim.isAlive()) victim.kill();
+                          victimSay(victim, "Prea tarziu. Acum ramai doar o amintire.");
+                          release();
+                          setPhase(Choreo.Phase.SPIT);
+                      }
+                      return;
+                  }
+                  if (phase == Choreo.Phase.SPIT) {
+                      if (t == 7) spitHead(level);
+                      if (t >= phase.length) setPhase(Choreo.Phase.AFTER);
+                  }
+              }
+
+              private void victimSay(LivingEntity victim, String line) {
+                  if (victim instanceof ServerPlayer player) {
+                      player.sendSystemMessage(Component.literal("<Monster Villager> ").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
+                              .append(Component.literal(line).withStyle(ChatFormatting.RED)));
+                  }
+              }
+
+              private ItemStack playerHead(LivingEntity victim) {
+                  ItemStack head = new ItemStack(Items.PLAYER_HEAD);
+                  if (victim instanceof ServerPlayer player) {
+                      CompoundTag owner = NbtUtils.writeGameProfile(new CompoundTag(), player.getGameProfile());
+                      head.getOrCreateTag().put("SkullOwner", owner);
+                  } else {
+                      head.setHoverName(victim.getDisplayName().copy());
+                  }
+                  return head;
+              }
+
+              private void spitHead(ServerLevel level) {
+                  Vec3 mouth = position().add(forwardVec().scale(0.9)).add(0, 2.3, 0);
+                  if (!devouredHead.isEmpty()) {
+                      Vec3 velocity = forwardVec().scale(0.48).add(0, 0.36, 0);
+                      ItemEntity head = new ItemEntity(level, mouth.x, mouth.y, mouth.z, devouredHead.copy());
+                      head.setDeltaMovement(velocity);
+                      head.setPickUpDelay(40);
+                      level.addFreshEntity(head);
+                      devouredHead = ItemStack.EMPTY;
+                  }
+                  bloodPool = position().add(forwardVec().scale(2.0));
+                  burst(level, RED, mouth, 150, 0.8);
+                  sound(SoundEvents.WARDEN_ATTACK_IMPACT, 3F, 0.55F);
+                  sound(SoundEvents.PLAYER_HURT, 2F, 0.55F);
+              }
+
+              private void bloodPool(ServerLevel level) {
+                  for (int i = 0; i < 16; i++) {
+                      double angle = (Math.PI * 2.0 * i) / 16.0;
+                      double x = bloodPool.x + Math.cos(angle) * 0.8;
+                      double z = bloodPool.z + Math.sin(angle) * 0.8;
+                      level.sendParticles(RED, x, bloodPool.y + 0.08, z, 3, 0.12, 0.025, 0.12, 0.005);
+                  }
+                  level.sendParticles(RED, bloodPool.x, bloodPool.y + 0.12, bloodPool.z, 10, 0.35, 0.04, 0.35, 0.005);
               }
 
               private void transform(ServerLevel level, int t) {
@@ -2247,8 +2371,7 @@ jobs:
               public void travel(Vec3 input) {
                   if (isActive()) {
                       setDeltaMovement(Vec3.ZERO);
-                      return;
-                  }
+                      return;                  }
                   if (getControllingPassenger() instanceof Player p) {
                       fly(p, input);
                       return;
@@ -2300,6 +2423,7 @@ jobs:
 
               @Override
               public EntityDimensions getDimensions(Pose pose) {
+                  if (isBrutal()) return EntityDimensions.scalable(3.0F, 4.2F);
                   return isGuardian() ? EntityDimensions.scalable(2.0F, 2.3F) : super.getDimensions(pose);
               }
 
@@ -2697,8 +2821,7 @@ jobs:
                   for (int i = 0; i < 5; i++) {
                       t.addOrReplaceChild("rib" + i, cube(40, 64, -5.5F, -15 + i * 2.4F, -3.7F, 11, 1, 1), PartPose.ZERO);
                       t.addOrReplaceChild("spike" + i, cube(40, 70, -0.5F, -5, -0.5F, 1, 5, 1),
-                              PartPose.offsetAndRotation(0, -16 + i * 3.2F, 3, -0.9F, 0, 0));
-                  }
+                              PartPose.offsetAndRotation(0, -16 + i * 3.2F, 3, -0.9F, 0, 0));                  }
                   PartDefinition hd = m.addOrReplaceChild("head", cube(64, 0, -4, -9, -5, 8, 9, 8), PartPose.offset(0, -17, -1));
                   PartDefinition jw = hd.addOrReplaceChild("jaw", cube(96, 0, -3.5F, 0, -5, 7, 3, 7), PartPose.offset(0, -1, 0));
                   for (int i = 0; i < 4; i++) {
@@ -2892,7 +3015,7 @@ jobs:
                   }
                   Choreo.Phase phase = e.phase();
                   float t = e.animTime(age - e.tickCount);
-                  boolean transforming = phase == Choreo.Phase.TRANSFORM;
+                  boolean transforming = phase == Choreo.Phase.TRANSFORM || phase == Choreo.Phase.WEAPON_TRANSFORM;
                   boolean showMonster = e.isActive() && !(transforming && t < Choreo.APPEAR);
                   human.visible = !showMonster;
                   monster.visible = showMonster;
@@ -2945,7 +3068,7 @@ jobs:
                   float[] feet = Choreo.point(body, -Choreo.HALF);
 
                   switch (phase) {
-                      case TRANSFORM -> {
+                      case TRANSFORM, WEAPON_TRANSFORM -> {
                           float grow = Mth.clamp((t - Choreo.APPEAR) / 16F, 0F, 1F);
                           armR.yScale = armL.yScale = 0.35F + 0.65F * grow;
                           float shake = 1F - grow;
@@ -3045,6 +3168,29 @@ jobs:
                           head.xRot = Choreo.key(t, 4, 0.2F, 18, -0.9F, Choreo.HIT2, 0.9F, 40, 0.3F);
                           jaw.xRot = Choreo.key(t, 4, 0.3F, 18, 1.5F, Choreo.HIT2, 0.2F, 40, 0.5F);
                           legR.xRot = -0.25F - Choreo.key(t, 20, 0, Choreo.HIT2, 0.5F, 44, 0);
+                      }
+                      case DEVOUR_GRAB -> {
+                          monster.y = Choreo.key(t, 0, 1.5F, 10, 4.5F, 20, 2.0F, 34, 0.5F);
+                          aim(armR, foreR, feet, 1F);
+                          aim(armL, foreL, new float[]{feet[0] + 0.2F, feet[1] + 0.2F, -feet[2]}, 1F);
+                          head.xRot = Choreo.key(t, 0, 0.3F, 12, -0.8F, 25, -0.5F, 34, 0.2F);
+                          jaw.xRot = Choreo.key(t, 0, 0.2F, 12, 1.25F, 34, 0.9F);
+                      }
+                      case DEVOUR -> {
+                          monster.y = -1.5F + Mth.sin(t * 0.8F) * 0.25F;
+                          torso.xScale = 1.18F;
+                          head.xRot = -0.65F + Mth.sin(t * 0.55F) * 0.12F;
+                          jaw.xRot = 1.35F;
+                          armR.zRot = 0.9F;
+                          armL.zRot = -0.9F;
+                          armR.xRot = -0.4F;
+                          armL.xRot = -0.4F;
+                      }
+                      case SPIT -> {
+                          head.xRot = Choreo.key(t, 0, -0.7F, 7, 0.8F, 14, -0.2F, 38, 0.1F);
+                          jaw.xRot = Choreo.key(t, 0, 1.4F, 12, 0.3F, 24, 0.9F, 38, 0.2F);
+                          armR.zRot = Choreo.key(t, 0, 0.8F, 12, 1.3F, 25, 0.3F);
+                          armL.zRot = -armR.zRot;
                       }
                       case AFTER -> {
                           if (t > 22F) {
@@ -3147,8 +3293,7 @@ jobs:
                   return Mth.clamp((e.morphTicks + partial) / StalkerEntity.MORPH_TICKS, 0F, 1F);
               }
 
-              @Override
-              protected void setupRotations(StalkerEntity e, PoseStack pose, float age, float yaw, float partial) {
+              @Override              protected void setupRotations(StalkerEntity e, PoseStack pose, float age, float yaw, float partial) {
                   int emId = e.emoteId();
                   if (emId > 0 && !e.isActive()) {
                       float emT = e.emoteTicks + partial;
@@ -3200,9 +3345,11 @@ jobs:
               protected void scale(StalkerEntity e, PoseStack pose, float partial) {
                   float s = 0.94F;
                   float k = morph(e, partial);
-                  if (e.isGuardian()) {
+                  if (e.isBrutal() && e.isActive()) {
+                      s = Mth.lerp(Mth.clamp(e.animTime(partial) / 18F, 0F, 1F), StalkerModel.SCALE, 1.95F);
+                  } else if (e.isGuardian()) {
                       s = GUARDIAN_SCALE;
-                  } else if (e.phase() == Choreo.Phase.TRANSFORM) {
+                  } else if (e.phase() == Choreo.Phase.TRANSFORM || e.phase() == Choreo.Phase.WEAPON_TRANSFORM) {
                       s = Mth.lerp(Mth.clamp(e.animTime(partial) / Choreo.APPEAR, 0F, 1F), 0.94F, StalkerModel.SCALE);
                   } else if (e.isActive()) {
                       s = StalkerModel.SCALE;
@@ -3597,8 +3744,7 @@ jobs:
                   this.history = HISTORY.size();
               }
 
-              @Override
-              public boolean isPauseScreen() { return false; }
+              @Override              public boolean isPauseScreen() { return false; }
 
               private void send(Net.Action action, String arg, int target) {
                   Net.CHANNEL.sendToServer(new Net.ActionMsg(action, state.monster(), arg, target));
@@ -3926,95 +4072,3 @@ jobs:
                   float[] body = Choreo.point(Choreo.victim(phase, attacker.stateTicks), 0F);
                   boolean atBin = phase == Choreo.Phase.TRIES || phase == Choreo.Phase.PUNCH1 || phase == Choreo.Phase.PUNCH2;
                   Vec3 focus = attacker.position().add(f.scale(atBin ? 1.1 : body[0] * 0.5)).add(0, atBin ? 2.0 : 1.9, 0);
-                  double distance = atBin ? 4.8 : 6.0;
-                  Vec3 wanted;
-                  if (phase == Choreo.Phase.TRANSFORM) {
-                      wanted = clip(mc, focus, attacker.position().add(f.scale(4)).add(right.scale(1.4)).add(0, 2.2, 0));
-                  } else {
-                      Vec3 a = clip(mc, focus, focus.add(right.scale(distance * side)).add(f.scale(1.0)).add(0, 0.7, 0));
-                      Vec3 b = clip(mc, focus, focus.add(right.scale(-distance * side)).add(f.scale(1.0)).add(0, 0.7, 0));
-                      if (b.distanceTo(focus) > a.distanceTo(focus) + 2) {
-                          side = -side;
-                          a = b;
-                      }
-                      wanted = a;
-                  }
-
-                  boolean first = camera == null;
-                  if (first) {
-                      previous = mc.options.getCameraType();
-                      camera = new ArmorStand(mc.level, wanted.x, wanted.y, wanted.z);
-                  }
-                  float eye = camera.getEyeHeight();
-                  Vec3 old = first ? wanted : camera.position().add(0, eye, 0);
-                  Vec3 now = old.lerp(wanted, first ? 1.0 : 0.2);
-                  Vec3 d = focus.subtract(now);
-                  float yaw = (float) (Mth.atan2(-d.x, d.z) * Mth.RAD_TO_DEG);
-                  float pitch = (float) (-Mth.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * Mth.RAD_TO_DEG);
-                  float lastYaw = first ? yaw : camera.getYRot();
-                  float lastPitch = first ? pitch : camera.getXRot();
-                  yaw = lastYaw + Mth.wrapDegrees(yaw - lastYaw);
-                  camera.setPos(now.x, now.y - eye, now.z);
-                  camera.xo = camera.xOld = old.x;
-                  camera.yo = camera.yOld = old.y - eye;
-                  camera.zo = camera.zOld = old.z;
-                  camera.yRotO = camera.yHeadRotO = lastYaw;
-                  camera.xRotO = lastPitch;
-                  camera.setYRot(yaw);
-                  camera.setXRot(pitch);
-                  camera.yHeadRot = yaw;
-                  mc.options.setCameraType(CameraType.FIRST_PERSON);
-                  if (mc.getCameraEntity() != camera) mc.setCameraEntity(camera);
-              }
-
-              @SubscribeEvent
-              public static void hand(RenderHandEvent e) {
-                  if (camera != null) e.setCanceled(true);
-              }
-
-              @SubscribeEvent
-              public static void angles(ViewportEvent.ComputeCameraAngles e) {
-                  if (attacker == null) return;
-                  float time = (float) (System.currentTimeMillis() % 100000L) / 18F;
-                  e.setPitch(e.getPitch() + Mth.sin(time * 1.7F) * shake * 3.5F);
-                  e.setYaw(e.getYaw() + Mth.cos(time * 2.3F) * shake * 3.5F);
-                  e.setRoll(e.getRoll() + Mth.sin(time * 1.1F) * shake * 7F);
-              }
-
-              @SubscribeEvent
-              public static void input(MovementInputUpdateEvent e) {
-                  if (attacker == null) return;
-                  Input in = e.getInput();
-                  in.leftImpulse = 0;
-                  in.forwardImpulse = 0;
-                  in.up = in.down = in.left = in.right = false;
-                  in.jumping = false;
-                  in.shiftKeyDown = false;
-              }
-
-              @SubscribeEvent
-              public static void overlay(RenderGuiEvent.Post e) {
-                  if (attacker == null) return;
-                  GuiGraphics g = e.getGuiGraphics();
-                  int w = e.getWindow().getGuiScaledWidth();
-                  int h = e.getWindow().getGuiScaledHeight();
-                  int red = (int) (Mth.clamp(shake - 0.3F, 0F, 1F) * 70F);
-                  if (red > 4) g.fill(0, 0, w, h, (red << 24) | 0x8A0000);
-                  int bar = (int) (h * 0.09F);
-                  g.fill(0, 0, w, bar, 0xFF000000);
-                  g.fill(0, h - bar, w, h, 0xFF000000);
-              }
-          }
-          EOF
-
-      - name: Compilare mod
-        run: |
-          cd mod
-          gradle build --stacktrace
-
-      - name: Incarca .jar
-        uses: actions/upload-artifact@v4
-        with:
-          name: monstervillager-mod
-          path: mod/build/libs/*.jar
-          if-no-files-found: error
