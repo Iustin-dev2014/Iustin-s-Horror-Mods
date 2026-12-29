@@ -27,23 +27,25 @@ public final class RecoveryGameTests {
 
     @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 40)
     public static void validatesRecoveryOwnershipAndAdminAuthorization(GameTestHelper helper) {
-        BlockPos safePosition = helper.absolutePos(new BlockPos(1, 2, 1));
-        helper.setBlock(safePosition, Blocks.STONE);
+        BlockPos safeRelative = new BlockPos(1, 2, 1);
+        BlockPos safePosition = helper.absolutePos(safeRelative);
+        helper.setBlock(safeRelative, Blocks.STONE);
         int applied = RecoveryService.applyBlockMutations(
                 helper.getLevel(),
                 List.of(new RecoveryService.BlockMutationRequest(safePosition, Blocks.DIRT.defaultBlockState()))
         );
         helper.assertTrue(applied == 1, "Expected exactly one block mutation to be applied.");
         RecoveryService.recover(helper.getLevel().getServer());
-        helper.assertBlockPresent(Blocks.STONE, safePosition);
+        helper.assertBlockPresent(Blocks.STONE, safeRelative);
 
-        BlockPos conflictPosition = helper.absolutePos(new BlockPos(2, 2, 2));
-        helper.setBlock(conflictPosition, Blocks.STONE);
+        BlockPos conflictRelative = new BlockPos(2, 2, 2);
+        BlockPos conflictPosition = helper.absolutePos(conflictRelative);
+        helper.setBlock(conflictRelative, Blocks.STONE);
         RecoveryService.applyBlockMutations(
                 helper.getLevel(),
                 List.of(new RecoveryService.BlockMutationRequest(conflictPosition, Blocks.DIRT.defaultBlockState()))
         );
-        helper.setBlock(conflictPosition, Blocks.GOLD_BLOCK);
+        helper.setBlock(conflictRelative, Blocks.GOLD_BLOCK);
         RecoveryService.recover(helper.getLevel().getServer());
 
         RecoveryJournalData journal = RecoveryJournalData.get(helper.getLevel().getServer());
@@ -52,7 +54,7 @@ public final class RecoveryGameTests {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Expected a persisted block recovery conflict."));
         helper.assertTrue(blockConflict.conflict(), "Expected an externally changed block to be marked as a conflict.");
-        helper.assertBlockPresent(Blocks.GOLD_BLOCK, conflictPosition);
+        helper.assertBlockPresent(Blocks.GOLD_BLOCK, conflictRelative);
 
         ServerPlayer nonOperator = helper.makeMockServerPlayerInLevel();
         assertRejected(
