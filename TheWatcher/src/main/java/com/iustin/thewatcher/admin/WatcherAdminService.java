@@ -1,0 +1,49 @@
+package com.iustin.thewatcher.admin;
+
+import com.iustin.thewatcher.ai.WatcherState;
+import com.iustin.thewatcher.encounter.EncounterDirector;
+import com.iustin.thewatcher.entity.WatcherEntity;
+import java.util.Objects;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+/** OP4 authorization boundary for administrative Watcher control operations. */
+public final class WatcherAdminService {
+    public static final int REQUIRED_PERMISSION_LEVEL = 4;
+
+    private WatcherAdminService() {
+        throw new IllegalStateException("Utility class");
+    }
+
+    public static boolean overrideAiState(ServerPlayer actor, WatcherEntity watcher, WatcherState state) {
+        Objects.requireNonNull(watcher, "watcher");
+        Objects.requireNonNull(state, "state");
+        requireAdministrator(actor);
+        if (!(watcher.level() instanceof net.minecraft.server.level.ServerLevel level)
+                || level.getServer() != actor.serverLevel().getServer()) {
+            throw new IllegalArgumentException("The Watcher must belong to the actor's server.");
+        }
+        return watcher.administratorOverride(state, level.getGameTime());
+    }
+
+    public static void pinTarget(ServerPlayer actor, ServerPlayer target) {
+        Objects.requireNonNull(target, "target");
+        requireAdministrator(actor);
+        if (target.serverLevel().getServer() != actor.serverLevel().getServer()) {
+            throw new IllegalArgumentException("The target must belong to the actor's server.");
+        }
+        EncounterDirector.pinAdministratorTarget(actor.serverLevel().getServer(), target.getUUID());
+    }
+
+    public static void clearPinnedTarget(ServerPlayer actor) {
+        requireAdministrator(actor);
+        EncounterDirector.clearAdministratorTarget(actor.serverLevel().getServer());
+    }
+
+    private static void requireAdministrator(ServerPlayer actor) {
+        Objects.requireNonNull(actor, "actor");
+        if (actor.level().isClientSide || !actor.hasPermissions(REQUIRED_PERMISSION_LEVEL)) {
+            throw new SecurityException("The Watcher Control Panel requires permission level 4.");
+        }
+    }
+}
