@@ -94,7 +94,11 @@ public final class WatcherEntity extends Monster {
     public boolean administratorOverride(ServerPlayer actor, WatcherState state, long gameTime) {
         if (actor == null
                 || actor.level().isClientSide
-                || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(4))
+                || !AdminPermissionPolicy.isAuthorized(
+                        actor.hasPermissions(AdminPermissionPolicy.REQUIRED_PERMISSION_LEVEL)
+                                ? AdminPermissionPolicy.REQUIRED_PERMISSION_LEVEL
+                                : 0
+                )
                 || actor.serverLevel().getServer() != getServer()) {
             throw new SecurityException("Watcher AI overrides require an OP4 actor on the same server.");
         }
