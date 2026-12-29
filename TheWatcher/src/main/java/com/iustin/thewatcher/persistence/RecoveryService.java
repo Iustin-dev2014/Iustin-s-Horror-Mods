@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
@@ -17,7 +18,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 
 /**
@@ -129,6 +129,24 @@ public final class RecoveryService {
             recoverBlock(level, journal, entry);
         }
         flush(server);
+    }
+
+    public static void recoverChunk(ServerLevel level, ChunkPos chunkPosition) {
+        Objects.requireNonNull(level, "level");
+        Objects.requireNonNull(chunkPosition, "chunkPosition");
+        MinecraftServer server = level.getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        boolean changed = false;
+        for (RecoveryJournalData.BlockMutationEntry entry : journal.blockEntries()) {
+            if (entry.dimension().equals(level.dimension().location())
+                    && new ChunkPos(entry.position()).equals(chunkPosition)) {
+                recoverBlock(level, journal, entry);
+                changed = true;
+            }
+        }
+        if (changed) {
+            flush(server);
+        }
     }
 
     public static void recoverGameMode(ServerPlayer player) {
