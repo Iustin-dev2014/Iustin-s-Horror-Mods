@@ -3,7 +3,7 @@ package com.iustin.thewatcher.encounter;
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.fear.FearLevel;
-import com.iustin.thewatcher.fear.FearService;
+import com.iustin.thewatcher.persistence.PlayerFearData;
 import com.iustin.thewatcher.memory.PlayerMemoryObservation;
 import com.iustin.thewatcher.persistence.PlayerMemoryData;
 import com.iustin.thewatcher.persistence.WorldStateData;
@@ -39,7 +39,7 @@ public final class EncounterDirector {
         MinecraftServer server = level.getServer();
         WorldStateData worldData = WorldStateData.get(server);
         UUID administratorTarget = worldData.getAdministratorTargetId().orElse(null);
-        List<TargetCandidate> candidates = collectCandidates(server, level, level.getGameTime());
+        List<TargetCandidate> candidates = collectCandidates(server, level.getGameTime());
         Optional<TargetSelection> selection = TargetSelector.select(
                 candidates,
                 administratorTarget,
@@ -56,7 +56,8 @@ public final class EncounterDirector {
         UUID selectedId = selection.orElseThrow().candidate().playerId();
         LivingEntity currentTarget = watcher.getTarget();
         if (!(currentTarget instanceof ServerPlayer currentPlayer)
-                || !currentPlayer.getUUID().equals(selectedId)) {
+                || !currentPlayer.getUUID().equals(selectedId)
+                || currentPlayer.serverLevel() != level) {
             ServerPlayer selectedPlayer = server.getPlayerList().getPlayer(selectedId);
             if (selectedPlayer != null && selectedPlayer.serverLevel() == level) {
                 watcher.setTarget(selectedPlayer);
@@ -79,19 +80,19 @@ public final class EncounterDirector {
 
     private static List<TargetCandidate> collectCandidates(
             MinecraftServer server,
-            ServerLevel watcherLevel,
             long currentGameTime
     ) {
         List<TargetCandidate> candidates = new ArrayList<>();
         int maximumFear = WatcherConfig.SERVER.maximumFear.get();
         PlayerMemoryData memoryData = PlayerMemoryData.get(server);
+        PlayerFearData fearData = PlayerFearData.get(server);
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!isEligible(player)) {
                 continue;
             }
 
-            FearLevel fear = FearService.getFear(server, player.getUUID());
+            FearLevel fear = new FearLevel(fearData.getFearValue(player.getUUID()), maximumFear);
             List<PlayerMemoryObservation> recentMemory = memoryData.getRecentObservations(
                     player.getUUID(),
                     MAX_ADAPTIVE_MEMORY_SAMPLES
