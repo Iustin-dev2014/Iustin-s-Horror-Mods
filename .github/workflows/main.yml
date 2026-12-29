@@ -540,9 +540,9 @@ jobs:
           cat > $J/Controls.java <<'EOF'
           package com.horror.monstervillager;
 
-          /** Tastele de zbor, scrise doar de client (zborul este calculat de client). */
+          /** Starea comenzilor de zbor: local pe client, autoritativa pe server. */
           public final class Controls {
-              private static final State NONE = new State(false, false, false);
+              public static final State NONE = new State(false, false, false);
               private static final java.util.Map<java.util.UUID, State> SERVER = new java.util.HashMap<>();
               private static State local = NONE;
 
@@ -2287,8 +2287,11 @@ jobs:
               @Override
               protected void removePassenger(Entity passenger) {
                   super.removePassenger(passenger);
-                  if (!level().isClientSide && isGuardian() && passenger instanceof ServerPlayer p && !onGround()) {
-                      p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0));
+                  if (!level().isClientSide && passenger instanceof ServerPlayer p) {
+                      Controls.clear(p.getUUID());
+                      if (isGuardian() && !onGround()) {
+                          p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0));
+                      }
                   }
               }
 
