@@ -312,7 +312,11 @@ public final class RecoveryService {
 
     private static void requireAdministrator(ServerPlayer actor) {
         Objects.requireNonNull(actor, "actor");
-        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(actor.hasPermissions(4))) {
+        if (actor.level().isClientSide || !AdminPermissionPolicy.isAuthorized(
+                actor.hasPermissions(AdminPermissionPolicy.REQUIRED_PERMISSION_LEVEL)
+                        ? AdminPermissionPolicy.REQUIRED_PERMISSION_LEVEL
+                        : 0
+        )) {
             throw new SecurityException("Recovery conflict resolution requires permission level 4.");
         }
     }
