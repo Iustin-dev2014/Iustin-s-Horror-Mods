@@ -447,8 +447,7 @@ jobs:
           import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.MobCategory;
           import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;
-          import net.minecraftforge.common.ForgeSpawnEggItem;
+          import net.minecraft.world.item.Item;          import net.minecraft.world.item.Rarity;          import net.minecraftforge.common.ForgeSpawnEggItem;
           import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
           import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
           import net.minecraftforge.eventbus.api.IEventBus;
@@ -897,8 +896,7 @@ jobs:
                   }
               }
 
-              @SubscribeEvent              public static void attack(LivingAttackEvent e) {
-                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
+              @SubscribeEvent              public static void attack(LivingAttackEvent e) {                  if (e.getEntity().getVehicle() instanceof StalkerEntity s && s.isActive()
                           && !e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
                       e.setCanceled(true);
                   }
@@ -1062,6 +1060,7 @@ jobs:
               private int giftTimer = 2400;
               private String ownerName = "";
               private final Deque<UUID> targets = new ArrayDeque<>();
+              private final Set<UUID> ownerTargets = new java.util.HashSet<>();
               private LivingEntity held;
               private boolean ownerDesignatedTarget;
               private ItemStack devouredHead = ItemStack.EMPTY;
@@ -1234,6 +1233,7 @@ jobs:
               public void untame() {
                   abort();
                   targets.clear();
+                  ownerTargets.clear();
                   cancelDuel();
                   setGuardian(false);
                   entityData.set(SMILING, false);
@@ -1293,8 +1293,15 @@ jobs:
                   return true;
               }
 
+              public boolean commandByOwner(LivingEntity target) {
+                  if (!command(target)) return false;
+                  ownerTargets.add(target.getUUID());
+                  return true;
+              }
+
               public void stopAll() {
                   targets.clear();
+                  ownerTargets.clear();
                   cancelDuel();
                   if (isActive()) abort();
               }
@@ -1347,8 +1354,7 @@ jobs:
                           case 8 -> ParticleTypes.CRIT;
                           case 9 -> ParticleTypes.TOTEM_OF_UNDYING;
                           case 10 -> ParticleTypes.SMOKE;
-                          case 11 -> ParticleTypes.ENCHANT;
-                          default -> ParticleTypes.SOUL_FIRE_FLAME;
+                          case 11 -> ParticleTypes.ENCHANT;                          default -> ParticleTypes.SOUL_FIRE_FLAME;
                       };
                       burst(level, fx, position().add(0, 2.2, 0), 8, 0.6);
                   }
@@ -1443,6 +1449,7 @@ jobs:
                   // 3) o singura tinta: exact ca inainte
                   UUID id = targets.poll();
                   if (id == null) return;
+                  boolean designated = ownerTargets.remove(id);
                   if (!(level.getEntity(id) instanceof LivingEntity e) || !validTarget(this, e) || distanceTo(e) > 190) return;
                   if (e instanceof EnderDragon) {
                       // prea mare pentru composter: il loveste direct
@@ -1452,7 +1459,7 @@ jobs:
                       e.kill();
                       return;
                   }
-                  if (isTamed() && e instanceof ServerPlayer) startDesignated(e);
+                  if (isTamed() && designated && e instanceof ServerPlayer) startDesignated(e);
                   else start(e);
               }
 
@@ -1797,8 +1804,7 @@ jobs:
                   entityData.set(MULTI, false);
                   entityData.set(BRUTAL, false);
                   refreshDimensions();
-                  ownerDesignatedTarget = false;
-                  devouredHead = ItemStack.EMPTY;
+                  ownerDesignatedTarget = false;                  devouredHead = ItemStack.EMPTY;
                   bloodPool = Vec3.ZERO;
                   setPhase(Choreo.Phase.NONE);
                   noPhysics = false;
@@ -1992,14 +1998,14 @@ jobs:
               private void spitHead(ServerLevel level) {
                   Vec3 mouth = position().add(forwardVec().scale(0.9)).add(0, 2.3, 0);
                   if (!devouredHead.isEmpty()) {
-                      Vec3 velocity = forwardVec().scale(0.48).add(0, 0.36, 0);
+                      Vec3 velocity = forwardVec().scale(0.22).add(0, 0.18, 0);
                       ItemEntity head = new ItemEntity(level, mouth.x, mouth.y, mouth.z, devouredHead.copy());
                       head.setDeltaMovement(velocity);
                       head.setPickUpDelay(40);
                       level.addFreshEntity(head);
                       devouredHead = ItemStack.EMPTY;
                   }
-                  bloodPool = position().add(forwardVec().scale(3.2));
+                  bloodPool = position().add(forwardVec().scale(4.8));
                   burst(level, RED, mouth, 150, 0.8);
                   sound(SoundEvents.WARDEN_ATTACK_IMPACT, 3F, 0.55F);
                   sound(SoundEvents.PLAYER_HURT, 2F, 0.55F);
@@ -2247,8 +2253,7 @@ jobs:
                       mode = tag.getInt("Mod");
                       giftTimer = tag.getInt("Cadou");
                       entityData.set(GUARDIAN, tag.getBoolean("Gardian"));
-                  }
-              }
+                  }              }
 
               // ------------------------------------------------------------ comportament
 
@@ -2614,7 +2619,7 @@ jobs:
                       }
                       case KILL -> {
                           Entity e = ((ServerLevel) s.level()).getEntity(target);
-                          if (e instanceof LivingEntity living && s.command(living)) {
+                          if (e instanceof LivingEntity living && s.commandByOwner(living)) {
                               tell(p, Component.literal("Il iau pe ").append(living.getDisplayName()));
                           } else {
                               tell(p, "Nu pot ajunge la tinta asta.");
@@ -2697,8 +2702,7 @@ jobs:
                   Vec3 from = s.position().add(0, 1.4, 0);
                   Vec3 to = p.position().subtract(s.position()).normalize().scale(0.25);
                   ItemEntity item = new ItemEntity(level, from.x, from.y, from.z, stack, to.x, 0.25, to.z);
-                  item.setTarget(p.getUUID());
-                  item.setGlowingTag(true);
+                  item.setTarget(p.getUUID());                  item.setGlowingTag(true);
                   item.setUnlimitedLifetime();
                   level.addFreshEntity(item);
                   level.sendParticles(ParticleTypes.HAPPY_VILLAGER, from.x, from.y + 0.5, from.z, 30, 0.5, 0.5, 0.5, 0.1);
@@ -3147,8 +3151,7 @@ jobs:
                           armL.xRot = -step * 0.6F;
                       }
                       case LIFT -> {
-                          monster.y = Choreo.key(t, 0, 2, 10, 6, 26, -2, 36, 0);
-                          aim(armR, foreR, feet, 1F);
+                          monster.y = Choreo.key(t, 0, 2, 10, 6, 26, -2, 36, 0);                          aim(armR, foreR, feet, 1F);
                           aim(armL, foreL, feet, Choreo.key(t, 0, 0, 12, 1));
                           head.xRot = Choreo.key(t, 0, 0.3F, 24, -0.8F, 36, 0.3F);
                           jaw.xRot = Choreo.key(t, 0, 0.2F, 24, 1.1F, 36, 0.3F);
@@ -3597,8 +3600,7 @@ jobs:
                       }
                       case PUNCH1, PUNCH2 -> {
                           float power = phase == Choreo.Phase.PUNCH2 ? 0.4F
-                                  : Choreo.key(t, 0, 0.9F, Choreo.HIT1, 0.9F, 24, 1.3F, 36, 0.4F);
-                          float kick = Mth.sin(t * 1.6F * SPEED) * 1.1F * power;
+                                  : Choreo.key(t, 0, 0.9F, Choreo.HIT1, 0.9F, 24, 1.3F, 36, 0.4F);                          float kick = Mth.sin(t * 1.6F * SPEED) * 1.1F * power;
                           rot(m.rightArm, -3.1F, 0, 0);
                           rot(m.leftArm, -3.1F, 0, 0);
                           rot(m.rightLeg, kick, 0, 0.1F + 0.25F * power);
@@ -4047,8 +4049,7 @@ jobs:
           public class Cinematic {
               private static StalkerEntity attacker;
               private static ArmorStand camera;
-              private static CameraType previous;
-              private static float shake;
+              private static CameraType previous;              private static float shake;
               private static float side = 1F;
 
               @SubscribeEvent
