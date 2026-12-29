@@ -567,12 +567,12 @@ jobs:
           import java.util.function.Supplier;
 
           public class Net {
-              private static final String VERSION = "1";
+              private static final String VERSION = "2";
               public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
                       new ResourceLocation(MonsterMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
               /** Butoanele din GUI. */
-              public enum Action { OPEN, COMMAND, MODE, TRANSFORM, CALL, GIFT, RELEASE, STOP, KILL, KILL_HOSTILES }
+              public enum Action { OPEN, COMMAND, MODE, TRANSFORM, CALL, GIFT, RELEASE, STOP, KILL, KILL_HOSTILES, KILL_MANY }
 
               public record ActionMsg(Action action, UUID monster, String arg, int target) {
                   static void write(ActionMsg m, FriendlyByteBuf b) {
@@ -654,7 +654,7 @@ jobs:
           public final class Choreo {
               public enum Phase {
                   NONE(0), TRANSFORM(50), GRAB(44), SLAM(70), REGRAB(30), DRAG(0), LIFT(36),
-                  TRIES(72), PUNCH1(36), PUNCH2(44), AFTER(60);
+                  TRIES(72), PUNCH1(36), PUNCH2(44), AFTER(60), COLLECT(0);
 
                   public final int length;
                   Phase(int length) { this.length = length; }
@@ -727,6 +727,9 @@ jobs:
                                   key(t, HIT1, 180, 23, 187, 27, 174, 31, 180), 0F);
                       case PUNCH2:
                           return v(BIN, key(t, HIT2, 0.76F, GONE, 0.0F), 180F, 0F);
+                      case COLLECT:
+                          // tinute sus, in maini, cat timp le aduna
+                          return v(1.3F, 2.2F + Mth.sin(t * 0.3F) * 0.15F, 150F + Mth.sin(t * 0.4F) * 10F, 0F);
                       default:
                           return v(2.2F, HALF, 0F, 0F);
                   }
@@ -953,6 +956,8 @@ jobs:
 
           import javax.annotation.Nullable;
           import java.util.ArrayDeque;
+          import java.util.ArrayList;
+          import java.util.List;
           import java.util.Comparator;
           import java.util.Deque;
           import java.util.Optional;
@@ -966,6 +971,8 @@ jobs:
               private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.OPTIONAL_UUID);
               private static final EntityDataAccessor<Boolean> SMILING = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               private static final EntityDataAccessor<Boolean> GUARDIAN = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
+              /** Modul cu 6 maini: mai multe tinte deodata. */
+              private static final EntityDataAccessor<Boolean> MULTI = SynchedEntityData.defineId(StalkerEntity.class, EntityDataSerializers.BOOLEAN);
               private static final ResourceKey<DamageType> COMPOST_DAMAGE =
                       ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(MonsterMod.ID, "punch"));
               private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(0.9F, 0.02F, 0.02F), 1.8F);
@@ -993,6 +1000,17 @@ jobs:
               private String ownerName = "";
               private final Deque<UUID> targets = new ArrayDeque<>();
               private LivingEntity held;
+
+              // atac multiplu
+              private final List<LivingEntity> waiting = new ArrayList<>();
+              private final List<LivingEntity> group = new ArrayList<>();
+              private Vec3 home = Vec3.ZERO;
+              private int quarrelStep;
+              // duel cu alt Monster Villager
+              private UUID rival;
+              private int duelTicks;
+              private int provoked;
+              private UUID provokedBy;
 
               public StalkerEntity(EntityType<? extends StalkerEntity> type, Level level) {
                   super(type, level);
@@ -1028,6 +1046,7 @@ jobs:
                   entityData.define(OWNER, Optional.empty());
                   entityData.define(SMILING, false);
                   entityData.define(GUARDIAN, false);
+                  entityData.define(MULTI, false);
               }
 
               @Override
@@ -1051,6 +1070,7 @@ jobs:
               public String ownerName() { return ownerName; }
               public boolean isSmiling() { return entityData.get(SMILING); }
               public boolean isGuardian() { return entityData.get(GUARDIAN); }
+              public boolean isMulti() { return entityData.get(MULTI); }
               public int mode() { return mode; }
 
               public void setMode(int m) {
@@ -1143,6 +1163,7 @@ jobs:
               public void untame() {
                   abort();
                   targets.clear();
+                  cancelDuel();
                   setGuardian(false);
                   entityData.set(SMILING, false);
                   entityData.set(OWNER, Optional.empty());
@@ -1177,24 +1198,55 @@ jobs:
               // ------------------------------------------------------------ tinte
 
               public static boolean validTarget(StalkerEntity self, LivingEntity e) {
-                  return e.isAlive() && !(e instanceof StalkerEntity) && !(e instanceof ArmorStand)
-                          && !self.isOwner(e) && !e.isSpectator();
+                  if (e == self || !e.isAlive() || e instanceof ArmorStand || self.isOwner(e) || e.isSpectator()) return false;
+                  // alt Monster Villager e tinta valida, dar nu un prieten al aceluiasi stapan
+                  return !(e instanceof StalkerEntity other && self.isTamed() && self.ownerId().equals(other.ownerId()));
+              }
+
+              /** Ce ataca singur: monstri si Monster Villageri neimblanziti. */
+              public static boolean isThreat(StalkerEntity self, LivingEntity e) {
+                  boolean wild = e instanceof StalkerEntity other && !other.isTamed();
+                  return (e instanceof Enemy || wild) && validTarget(self, e);
               }
 
               /** Pune o tinta la coada; executia porneste cand e liber. */
               public boolean command(LivingEntity target) {
                   if (!validTarget(this, target) || target.level() != level() || targets.size() >= 30) return false;
-                  if (target == held || targets.contains(target.getUUID())) return false;
+                  if (target == held || targets.contains(target.getUUID()) || target.getUUID().equals(rival)) return false;
+                  if (group.contains(target) || waiting.contains(target)) return false;
                   targets.add(target.getUUID());
                   return true;
               }
 
               public void stopAll() {
                   targets.clear();
+                  cancelDuel();
                   if (isActive()) abort();
               }
 
               private void nextTarget(ServerLevel level) {
+                  // 1) un rival are prioritate: duel
+                  for (UUID uid : new ArrayList<>(targets)) {
+                      if (level.getEntity(uid) instanceof StalkerEntity other && validTarget(this, other) && distanceTo(other) <= 80) {
+                          targets.remove(uid);
+                          startDuel(other);
+                          return;
+                      }
+                  }
+                  // 2) doua sau mai multe creaturi (fara jucatori): atacul cu 6 maini
+                  List<LivingEntity> many = new ArrayList<>();
+                  for (UUID uid : targets) {
+                      if (level.getEntity(uid) instanceof LivingEntity e && !(e instanceof Player) && !(e instanceof EnderDragon)
+                              && validTarget(this, e) && distanceTo(e) <= 80) {
+                          many.add(e);
+                      }
+                  }
+                  if (many.size() >= 2) {
+                      for (LivingEntity e : many) targets.remove(e.getUUID());
+                      startGroup(level, many);
+                      return;
+                  }
+                  // 3) o singura tinta: exact ca inainte
                   UUID id = targets.poll();
                   if (id == null) return;
                   if (!(level.getEntity(id) instanceof LivingEntity e) || !validTarget(this, e) || distanceTo(e) > 80) return;
@@ -1252,6 +1304,233 @@ jobs:
                   sound(SoundEvents.WARDEN_HEARTBEAT, 3F, 1F);
               }
 
+              // ------------------------------------------------------------ duel cu un rival
+
+              private void startDuel(StalkerEntity other) {
+                  rival = other.getUUID();
+                  duelTicks = 0;
+                  if (isGuardian()) setGuardian(false);
+                  ejectPassengers();
+              }
+
+              private void cancelDuel() {
+                  if (rival != null && level() instanceof ServerLevel level && level.getEntity(rival) instanceof StalkerEntity other) {
+                      other.provoked = 0;
+                  }
+                  rival = null;
+                  duelTicks = 0;
+              }
+
+              private void duel(ServerLevel level) {
+                  if (!(level.getEntity(rival) instanceof StalkerEntity other) || !validTarget(this, other) || distanceTo(other) > 96) {
+                      cancelDuel();
+                      return;
+                  }
+                  ServerPlayer o = owner();
+                  if (o == null || o.level() != level || !o.isAlive() || o.isSpectator()) {
+                      cancelDuel();
+                      start(other);
+                      return;
+                  }
+                  duelTicks++;
+                  entityData.set(SMILING, false);
+                  getLookControl().setLookAt(other, 60F, 60F);
+                  if (duelTicks == 1) {
+                      Pet.tell(o, Component.literal("Te vad, impostorule. Vin dupa tine."));
+                      sound(SoundEvents.WARDEN_HEARTBEAT, 3F, 1F);
+                  }
+                  if (duelTicks < 45 && duelTicks % 5 == 1) getNavigation().moveTo(other, 0.7D);
+                  if (duelTicks == 20) {
+                      if (other.isActive()) other.abort();
+                      other.provoked = 100;
+                      other.provokedBy = o.getUUID();
+                      other.sound(SoundEvents.WARDEN_ANGRY, 3F, 1.3F);
+                      say(o, "Monster Villager rival", "Vii dupa MINE?! Atunci il iau pe stapanul tau!");
+                  }
+                  if (duelTicks == 45) {
+                      // se teleporteaza instant intre stapan si rival
+                      Vec3 dir = other.position().subtract(o.position());
+                      dir = new Vec3(dir.x, 0, dir.z);
+                      dir = dir.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : dir.normalize();
+                      Vec3 spot = o.position().add(dir.scale(Math.min(1.6, o.distanceTo(other) * 0.5)));
+                      burst(level, ParticleTypes.PORTAL, position().add(0, 1, 0), 60, 0.4);
+                      getNavigation().stop();
+                      teleportTo(spot.x, spot.y, spot.z);
+                      setYRot(yawOf(dir.x, dir.z));
+                      yBodyRot = yHeadRot = getYRot();
+                      burst(level, RED, spot.add(0, 1.4, 0), 120, 0.7);
+                      sound(SoundEvents.ENDERMAN_TELEPORT, 3F, 0.6F);
+                      sound(SoundEvents.WARDEN_ROAR, 3F, 1F);
+                      Pet.tell(o, Component.literal("PE STAPANUL MEU?! Ai facut CEA MAI MARE greseala din viata ta!"));
+                  }
+                  if (duelTicks >= 65) {
+                      rival = null;
+                      duelTicks = 0;
+                      other.provoked = 0;
+                      if (other.isActive()) other.abort();
+                      start(other);
+                  }
+              }
+
+              /** Rivalul enervat se repede spre stapanul celuilalt. */
+              private void rage(ServerLevel level) {
+                  provoked--;
+                  Player target = provokedBy == null ? null : level.getPlayerByUUID(provokedBy);
+                  if (target == null) {
+                      provoked = 0;
+                      return;
+                  }
+                  getLookControl().setLookAt(target, 60F, 60F);
+                  if (distanceTo(target) > 2) {
+                      if (tickCount % 5 == 0) getNavigation().moveTo(target, 0.75D);
+                  } else {
+                      getNavigation().stop();
+                  }
+                  if (tickCount % 4 == 0) burst(level, ParticleTypes.ANGRY_VILLAGER, position().add(0, 2.2, 0), 2, 0.3);
+              }
+
+              // ------------------------------------------------------------ atacul cu 6 maini
+
+              private void startGroup(ServerLevel level, List<LivingEntity> list) {
+                  if (isGuardian()) setGuardian(false);
+                  ejectPassengers();
+                  getNavigation().stop();
+                  waiting.clear();
+                  group.clear();
+                  waiting.addAll(list);
+                  for (LivingEntity e : waiting) freeze(e, true);
+                  home = position();
+                  quarrelStep = 0;
+                  LivingEntity first = waiting.get(0);
+                  entityData.set(MULTI, true);
+                  entityData.set(FACING, yawOf(first.getX() - getX(), first.getZ() - getZ()));
+                  entityData.set(VICTIM, first.getId());
+                  entityData.set(SMILING, false);
+                  held = first;
+                  setPhase(Choreo.Phase.TRANSFORM);
+                  sound(SoundEvents.ZOMBIE_VILLAGER_CONVERTED, 1.5F, 0.4F);
+                  sound(SoundEvents.WARDEN_HEARTBEAT, 3F, 1F);
+              }
+
+              /** Actualizeaza grupul. Intoarce true daca tick-ul s-a terminat aici. */
+              private boolean tickGroup(ServerLevel level) {
+                  waiting.removeIf(e -> lost(level, e));
+                  group.removeIf(e -> lost(level, e));
+                  if (waiting.isEmpty() && group.isEmpty()) {
+                      abort();
+                      return true;
+                  }
+                  held = group.isEmpty() ? waiting.get(0) : group.get(0);
+                  entityData.set(VICTIM, held.getId());
+                  if (phase() == Choreo.Phase.TRANSFORM) {
+                      transform(level, stateTicks);
+                      if (stateTicks >= Choreo.Phase.TRANSFORM.length) setPhase(Choreo.Phase.COLLECT);
+                      return true;
+                  }
+                  for (LivingEntity e : group) {
+                      if (e.getVehicle() != this) e.startRiding(this, true);
+                  }
+                  if (phase() == Choreo.Phase.COLLECT) {
+                      collect(level);
+                      return true;
+                  }
+                  quarrel();
+                  return false;
+              }
+
+              private boolean lost(ServerLevel level, LivingEntity e) {
+                  boolean gone = !e.isAlive() || e.isRemoved() || e.level() != level;
+                  if (gone) freeze(e, false);
+                  return gone;
+              }
+
+              /** Sare de la o tinta la alta, apoi se intoarce cu toate. */
+              private void collect(ServerLevel level) {
+                  if (stateTicks % 6 != 3) return;
+                  ServerPlayer o = owner();
+                  if (!waiting.isEmpty()) {
+                      LivingEntity e = waiting.remove(0);
+                      Vec3 away = position().subtract(e.position());
+                      away = new Vec3(away.x, 0, away.z);
+                      away = away.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : away.normalize();
+                      burst(level, ParticleTypes.PORTAL, position().add(0, 1, 0), 30, 0.4);
+                      teleportTo(e.getX() + away.x * 1.4, e.getY(), e.getZ() + away.z * 1.4);
+                      entityData.set(FACING, yawOf(-away.x, -away.z));
+                      e.stopRiding();
+                      e.ejectPassengers();
+                      e.startRiding(this, true);
+                      group.add(e);
+                      burst(level, RED, position().add(0, 2, 0), 25, 0.6);
+                      sound(SoundEvents.ENDERMAN_TELEPORT, 1.5F, 0.8F);
+                      sound(SoundEvents.WARDEN_ATTACK_IMPACT, 2F, 0.8F);
+                      return;
+                  }
+                  if (o != null && o.level() == level && o.isAlive()) {
+                      teleportNear(o);
+                      entityData.set(FACING, yawOf(getX() - o.getX(), getZ() - o.getZ()));
+                  } else {
+                      teleportTo(home.x, home.y, home.z);
+                  }
+                  sound(SoundEvents.WARDEN_ROAR, 3F, 0.7F);
+                  setPhase(Choreo.Phase.SLAM);
+              }
+
+              /** Pozitia mainii (0..5): {inainte, sus, dreapta}. In composter se strang. */
+              public float[] handSlot(int hand) {
+                  Choreo.Phase ph = phase();
+                  boolean inBin = ph == Choreo.Phase.TRIES || ph == Choreo.Phase.PUNCH1 || ph == Choreo.Phase.PUNCH2;
+                  int row = hand / 2;
+                  float side = hand % 2 == 0 ? 1F : -1F;
+                  return new float[]{0F, row * (inBin ? 0.12F : 0.45F), side * (inBin ? 0.1F + row * 0.1F : 0.7F + row * 0.45F)};
+              }
+
+              /** Cat e deplasata o victima fata de pozitia normala (zero la atacul simplu). */
+              public Vec3 groupOffset(Entity victim) {
+                  int i = getPassengers().indexOf(victim);
+                  if (!isMulti() || i < 0) return Vec3.ZERO;
+                  float[] slot = handSlot(i % 6);
+                  slot[1] += (i / 6) * 0.2F;
+                  return toWorld(Vec3.ZERO, slot);
+              }
+
+              private void say(ServerPlayer o, String who, String text) {
+                  Component line = Component.literal("<" + who + "> ").withStyle(ChatFormatting.RED)
+                          .append(Component.literal(text).withStyle(ChatFormatting.WHITE));
+                  Net.send(o, new Net.LogMsg(line));
+                  o.sendSystemMessage(line);
+              }
+
+              private static final String[][] QUARREL = {
+                      {"Toata lumea in composter. ACUM.", "Lasa-ma jos, ciudatule cu sase maini!"},
+                      {"Ati indraznit sa va apropiati de stapanul meu?", "Doar ne uitam la el!"},
+                      {"Uitatul costa. Platiti in pumni.", "Am sa te reclam la golemul de fier!"},
+                      {"Golemul imi e dator. Urmatorul!", "Nu incapem toti acolo!"},
+                      {"Ba incapeti. Va indes eu.", "Au! Ala era capul meu!"},
+                      {"Mai comentati?", "Da! Ai maini prea multe!"},
+                      {"Am cate una pentru fiecare.", "Bine, bine, ne cerem scuze!"},
+                      {"Scuzele se primesc ca ingrasamant.", "NUUU!"}
+              };
+
+              private void quarrel() {
+                  ServerPlayer o = owner();
+                  if (o == null || group.isEmpty()) return;
+                  Choreo.Phase ph = phase();
+                  int t = stateTicks;
+                  boolean now = switch (ph) {
+                      case SLAM -> t == 2 || t == 40;
+                      case REGRAB -> t == 10;
+                      case DRAG -> t % 40 == 15;
+                      case TRIES -> t == 12 || t == 40;
+                      case PUNCH1 -> t == Choreo.HIT1;
+                      case PUNCH2 -> t == Choreo.HIT2;
+                      default -> false;
+                  };
+                  if (!now) return;
+                  String[] line = QUARREL[quarrelStep++ % QUARREL.length];
+                  Pet.tell(o, Component.literal(line[0]));
+                  say(o, group.get(random.nextInt(group.size())).getName().getString(), line[1]);
+              }
+
               /** Opreste AI-ul unui mob prins; marcajul permite repararea dupa o repornire. */
               private static void freeze(LivingEntity e, boolean on) {
                   if (!(e instanceof Mob m)) return;
@@ -1275,6 +1554,10 @@ jobs:
                       freeze(held, false);
                       held = null;
                   }
+                  for (LivingEntity e : group) freeze(e, false);
+                  for (LivingEntity e : waiting) freeze(e, false);
+                  group.clear();
+                  waiting.clear();
               }
 
               private void restoreBin() {
@@ -1289,6 +1572,7 @@ jobs:
                   release();
                   restoreBin();
                   entityData.set(VICTIM, -1);
+                  entityData.set(MULTI, false);
                   setPhase(Choreo.Phase.NONE);
                   noPhysics = false;
                   setNoGravity(false);
@@ -1337,6 +1621,7 @@ jobs:
                       if (t >= phase.length) abort();
                       return;
                   }
+                  if (isMulti() && tickGroup(level)) return;
                   Entity entity = level.getEntity(victimId());
                   if (!(entity instanceof LivingEntity p) || !p.isAlive() || p.level() != level
                           || (p instanceof ServerPlayer sp && sp.hasDisconnected())) {
@@ -1379,7 +1664,18 @@ jobs:
                       default -> { }
                   }
                   float force = Choreo.hit(phase, t);
-                  if (force > 0F) strike(level, p, phase, force);
+                  if (force > 0F) {
+                      strike(level, p, phase, force);
+                      // pumnii lovesc toate victimele in acelasi timp
+                      if (isMulti()) {
+                          for (LivingEntity e : group) {
+                              if (e == p) continue;
+                              e.setHealth(Math.min(e.getHealth(), Math.max(1F, e.getHealth() - 2F)));
+                              level.broadcastDamageEvent(e, level.damageSources().generic());
+                              burst(level, RED, (phase == Choreo.Phase.SLAM ? victimCenter() : top()).add(groupOffset(e)), 12, 0.3);
+                          }
+                      }
+                  }
                   if (phase == Choreo.Phase.PUNCH2 && t >= phase.length) {
                       finish(level, p);
                   } else if (phase == Choreo.Phase.DRAG) {
@@ -1538,6 +1834,8 @@ jobs:
 
               private void finish(ServerLevel level, LivingEntity p) {
                   Vec3 spot = position().add(forwardVec().scale(2.9));
+                  List<LivingEntity> others = new ArrayList<>(group);
+                  others.remove(p);
                   release();
                   p.teleportTo(spot.x, getY() + 0.1, spot.z);
                   setPhase(Choreo.Phase.AFTER);
@@ -1546,6 +1844,14 @@ jobs:
                   p.invulnerableTime = 0;
                   p.hurt(source, Float.MAX_VALUE);
                   if (p.isAlive() && !(p instanceof Player)) p.kill();
+                  for (LivingEntity e : others) {
+                      e.teleportTo(spot.x, getY() + 0.1, spot.z);
+                      e.invulnerableTime = 0;
+                      e.hurt(source, Float.MAX_VALUE);
+                      if (e.isAlive()) e.kill();
+                  }
+                  ServerPlayer o = owner();
+                  if (isMulti() && o != null) Pet.tell(o, Component.literal("Gata. Toti compost. Cine mai vrea sa se certe cu mine?"));
               }
 
               public void sound(SoundEvent s, float volume, float pitch) {
@@ -1591,6 +1897,11 @@ jobs:
                   super.aiStep();
                   if (level().isClientSide || isActive() || !isAlive()) return;
                   ServerLevel level = (ServerLevel) level();
+                  if (getVehicle() instanceof StalkerEntity) return; // prins de alt Monster Villager
+                  if (provoked > 0) {
+                      rage(level);
+                      return;
+                  }
                   if (isTamed()) {
                       friend(level);
                       return;
@@ -1613,6 +1924,10 @@ jobs:
 
               /** Viata de prieten: zambeste, urmeaza, pazeste, aduce cadouri. */
               private void friend(ServerLevel level) {
+                  if (rival != null) {
+                      duel(level);
+                      return;
+                  }
                   if (!targets.isEmpty()) {
                       nextTarget(level);
                       return;
@@ -1650,8 +1965,8 @@ jobs:
                   }
                   if (mode == GUARD && tickCount % 20 == 0) {
                       level.getEntitiesOfClass(LivingEntity.class, o.getBoundingBox().inflate(10, 5, 10),
-                                      e -> e instanceof Enemy && validTarget(this, e) && o.hasLineOfSight(e))
-                              .stream().min(Comparator.comparingDouble(o::distanceToSqr)).ifPresent(this::command);
+                                      e -> isThreat(this, e) && o.hasLineOfSight(e))
+                              .forEach(this::command);
                   }
                   if (dist < 16 && --giftTimer <= 0) {
                       Pet.gift(o, this);
@@ -1747,7 +2062,8 @@ jobs:
                   if (!hasPassenger(passenger)) return;
                   if (isActive()) {
                       Vec3 c = victimCenter();
-                      move.accept(passenger, c.x, c.y - passenger.getBbHeight() / 2F, c.z);
+                      Vec3 g = groupOffset(passenger);
+                      move.accept(passenger, c.x + g.x, c.y + g.y - passenger.getBbHeight() / 2F, c.z + g.z);
                   } else {
                       move.accept(passenger, getX(), getY() + 1.85, getZ());
                   }
@@ -1937,10 +2253,24 @@ jobs:
                       case KILL_HOSTILES -> {
                           int count = 0;
                           for (LivingEntity e : s.level().getEntitiesOfClass(LivingEntity.class, s.getBoundingBox().inflate(32, 12, 32),
-                                  e -> e instanceof Enemy && StalkerEntity.validTarget(s, e))) {
+                                  e -> StalkerEntity.isThreat(s, e))) {
                               if (s.command(e)) count++;
                           }
                           tell(p, count == 0 ? "Nu vad niciun monstru in jur." : "Vanatoare! " + count + " tinte.");
+                      }
+                      case KILL_MANY -> {
+                          int count = 0;
+                          for (String part : arg.split(",")) {
+                              int id;
+                              try {
+                                  id = Integer.parseInt(part.trim());
+                              } catch (NumberFormatException ex) {
+                                  continue;
+                              }
+                              Entity e = ((ServerLevel) s.level()).getEntity(id);
+                              if (e instanceof LivingEntity living && s.command(living)) count++;
+                          }
+                          tell(p, count == 0 ? "Nu pot ajunge la tintele astea." : "Le iau pe toate! " + count + " tinte.");
                       }
                       default -> { }
                   }
@@ -2051,6 +2381,8 @@ jobs:
               private final ModelPart root, human, monster, guardian;
               private final ModelPart vHead, vArms, vRight, vLeft, smile, nose;
               private final ModelPart torso, head, jaw, armR, armL, foreR, foreL, fistR, fistL, legR, legL, shinR, shinL;
+              /** Cele 6 maini: 0 = armR, 1 = armL, restul apar doar la atacul multiplu. */
+              private final ModelPart[] arms = new ModelPart[6], fores = new ModelPart[6], fists = new ModelPart[6];
               private final ModelPart gNeck, gHead, gJaw, halo, tail1, tail2, tail3, wingR, wingL, tipR, tipL, gFR, gFL, gBR, gBL;
 
               public StalkerModel(ModelPart root) {
@@ -2092,6 +2424,11 @@ jobs:
                   gFL = guardian.getChild("legFL");
                   gBR = guardian.getChild("legBR");
                   gBL = guardian.getChild("legBL");
+                  for (int i = 0; i < 6; i++) {
+                      arms[i] = i == 0 ? armR : i == 1 ? armL : monster.getChild("extra" + i);
+                      fores[i] = arms[i].getChild("fore");
+                      fists[i] = fores[i].getChild("fist");
+                  }
               }
 
               private static CubeListBuilder cube(int u, int v, float x, float y, float z, int w, int h, int d) {
@@ -2137,6 +2474,7 @@ jobs:
                   }
                   arm(m, "armR", -7);
                   arm(m, "armL", 7);
+                  for (int i = 2; i < 6; i++) arm(m, "extra" + i, i % 2 == 0 ? -7 : 7);
                   leg(m, "legR", -3);
                   leg(m, "legL", 3);
 
@@ -2308,6 +2646,11 @@ jobs:
                   fistR.visible = fistL.visible = false;
                   smile.visible = false;
                   guardian.visible = e.isGuardian();
+                  for (int i = 2; i < 6; i++) {
+                      arms[i].visible = false;
+                      arms[i].xScale = arms[i].yScale = arms[i].zScale = 1F;
+                      fists[i].visible = false;
+                  }
                   if (e.isGuardian()) {
                       human.visible = false;
                       monster.visible = false;
@@ -2480,6 +2823,37 @@ jobs:
                           }
                       }
                       default -> { }
+                  }
+                  if (e.isMulti()) sixArms(e, phase, t, feet);
+              }
+
+              private void sixArms(StalkerEntity e, Choreo.Phase phase, float t, float[] feet) {
+                  float grow = phase == Choreo.Phase.TRANSFORM ? Mth.clamp((t - Choreo.APPEAR) / 20F, 0F, 1F) : 1F;
+                  for (int i = 0; i < 6; i++) {
+                      ModelPart arm = arms[i];
+                      int row = i / 2;
+                      float side = i % 2 == 0 ? 1F : -1F;
+                      arm.visible = true;
+                      arm.y += row * 4F;
+                      arm.z += row;
+                      if (phase == Choreo.Phase.TRANSFORM || phase == Choreo.Phase.AFTER) {
+                          arm.xRot = Mth.sin(t * 0.5F + i) * 0.25F;
+                          arm.zRot = side * (0.6F + row * 0.55F);
+                          arm.yScale = 0.2F + 0.8F * grow;
+                          fores[i].xRot = -0.35F;
+                      } else {
+                          float[] slot = e.handSlot(i);
+                          float[] to = {feet[0], feet[1] + slot[1], slot[2]};
+                          if (phase == Choreo.Phase.PUNCH1 || phase == Choreo.Phase.PUNCH2) {
+                              // toate cele sase lovesc in acelasi timp
+                              int hit = phase == Choreo.Phase.PUNCH1 ? Choreo.HIT1 : Choreo.HIT2;
+                              to[0] = Choreo.key(t, 0, 1.0F, hit - 6, 0.2F, hit, Choreo.BIN, hit + 6, Choreo.BIN, hit + 12, 0.9F);
+                              to[1] = Choreo.key(t, 0, 2.6F, hit - 6, 4.4F, hit - 3, 4.5F, hit, 1.6F, hit + 4, 1.3F, hit + 12, 3.0F) + row * 0.15F;
+                              to[2] = side * Choreo.key(t, hit - 4, 0.7F + row * 0.4F, hit, 0.1F + row * 0.2F, hit + 12, 0.6F + row * 0.3F);
+                          }
+                          aim(arm, fores[i], to, 1F);
+                      }
+                      fist(fists[i], arm, 1.35F * grow);
                   }
               }
 
@@ -2667,7 +3041,8 @@ jobs:
                   Choreo.Phase phase = s.phase();
                   float[] body = Choreo.victim(phase, t);
                   // pozitia exacta, lipita de mana creaturii
-                  Vec3 offset = s.toWorld(s.getPosition(partial), Choreo.point(body, 0F)).subtract(victim.getPosition(partial));
+                  Vec3 offset = s.toWorld(s.getPosition(partial), Choreo.point(body, 0F)).subtract(victim.getPosition(partial)).add(s.groupOffset(victim));
+                  if (s.isMulti()) fit *= 0.6F; // mai mici, ca sa incapa toate
                   float heading = s.facing() + body[3];
                   float a = heading * Mth.DEG_TO_RAD;
                   stack.translate(offset.x, offset.y, offset.z);
@@ -2913,11 +3288,13 @@ jobs:
 
           import java.util.ArrayList;
           import java.util.Comparator;
+          import java.util.LinkedHashSet;
+          import java.util.Set;
           import java.util.List;
 
           /** Panoul blestemat: comenzi, actiuni si tinte. */
           public class CommandScreen extends Screen {
-              private static final int W = 320, H = 232, ROWS = 7;
+              private static final int W = 320, H = 232, ROWS = 6;
               private static final List<String> HISTORY = new ArrayList<>();
               private static int tab;
 
@@ -2928,6 +3305,8 @@ jobs:
               private int left, top, scroll, history;
               private String draft = "", filter = "";
               private EditBox command;
+              /** Tintele bifate (id-uri de entitati). */
+              private final Set<Integer> selected = new LinkedHashSet<>();
 
               public CommandScreen(Net.OpenMsg state) {
                   super(Component.literal("Panoul Blestemat"));
@@ -3038,7 +3417,8 @@ jobs:
                   if (minecraft == null || minecraft.level == null || minecraft.player == null) return out;
                   String f = filter.toLowerCase();
                   for (Entity e : minecraft.level.entitiesForRendering()) {
-                      if (e instanceof LivingEntity living && !(e instanceof StalkerEntity) && !(e instanceof ArmorStand)
+                      if (e instanceof LivingEntity living && !(e instanceof ArmorStand)
+                              && !(e instanceof StalkerEntity st && (st.getUUID().equals(state.monster()) || st.isOwner(minecraft.player)))
                               && e != minecraft.player && living.isAlive() && !living.isSpectator()
                               && e.distanceTo(minecraft.player) < 48 && e.getName().getString().toLowerCase().contains(f)) {
                           out.add(living);
@@ -3071,11 +3451,21 @@ jobs:
                       LivingEntity e = all.get(i + scroll);
                       String label = e.getName().getString() + "  (" + (int) e.distanceTo(minecraft.player) + "m, "
                               + (int) Math.ceil(e.getHealth()) + " HP)";
-                      button(label, left + 30, top + 80 + i * 20, 260, () -> {
-                          send(Net.Action.KILL, "", e.getId());
-                          onClose();
+                      int id = e.getId();
+                      String mark = selected.contains(id) ? "[X] " : "[  ] ";
+                      button(mark + label, left + 30, top + 80 + i * 20, 260, () -> {
+                          if (!selected.remove(id) && selected.size() < 30) selected.add(id);
+                          rebuildWidgets();
                       });
                   }
+                  Button ok = button("OK - atac (" + selected.size() + ")", left + 8, top + 201, 200, () -> {
+                      StringBuilder ids = new StringBuilder();
+                      for (int id : selected) ids.append(id).append(',');
+                      send(Net.Action.KILL_MANY, ids.toString(), 0);
+                      onClose();
+                  });
+                  ok.active = !selected.isEmpty();
+                  button("Goleste", left + 212, top + 201, 100, () -> { selected.clear(); rebuildWidgets(); });
               }
 
               @Override
@@ -3126,7 +3516,7 @@ jobs:
                       g.drawCenteredString(font, "Zbor: WASD, Space sus, Z jos, Ctrl turbo", left + W / 2, top + 194, 0x9977BB);
                       g.drawCenteredString(font, "Chat: !vino  !stai  !omoara zombie  !give @s apple", left + W / 2, top + 206, 0x9977BB);
                   } else {
-                      g.drawCenteredString(font, "Alege victima (rotita = mai multe)", left + W / 2, top + H - 11, 0x888888);
+                      g.drawCenteredString(font, "Bifeaza victimele, apoi OK (rotita = lista)", left + W / 2, top + H - 11, 0x888888);
                   }
                   super.render(g, mouseX, mouseY, partial);
               }
