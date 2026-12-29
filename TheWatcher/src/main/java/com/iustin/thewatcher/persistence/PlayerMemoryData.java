@@ -36,9 +36,11 @@ public final class PlayerMemoryData extends SavedData {
     private static final int CURRENT_SCHEMA_VERSION = 1;
     private static final int MAX_SUPPORTED_OBSERVATIONS_PER_PLAYER = 4096;
     private static final int MAX_SUPPORTED_PLAYERS = 10000;
+    private static final int MAX_SUPPORTED_TOTAL_OBSERVATIONS = 250000;
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private final Map<UUID, Deque<PlayerMemoryObservation>> observationsByPlayer = new HashMap<>();
+    private int totalObservationCount;
 
     public static PlayerMemoryData get(MinecraftServer server) {
         Objects.requireNonNull(server, "server");
@@ -62,7 +64,12 @@ public final class PlayerMemoryData extends SavedData {
         PlayerMemoryData data = new PlayerMemoryData();
         ListTag players = tag.getList(PLAYERS_KEY, Tag.TAG_COMPOUND);
         int acceptedPlayers = 0;
+        int acceptedObservations = 0;
         for (int playerIndex = 0; playerIndex < players.size(); playerIndex++) {
+            if (acceptedObservations >= MAX_SUPPORTED_TOTAL_OBSERVATIONS) {
+                LOGGER.warn("Global player memory load limit reached; remaining records are ignored.");
+                break;
+            }
             CompoundTag playerTag = players.getCompound(playerIndex);
             if (!playerTag.hasUUID(PLAYER_UUID_KEY)) {
                 LOGGER.warn("Skipping player memory entry without a valid UUID at index {}.", playerIndex);
@@ -82,7 +89,10 @@ public final class PlayerMemoryData extends SavedData {
             Deque<PlayerMemoryObservation> observations = new ArrayDeque<>();
             ListTag storedObservations = playerTag.getList(OBSERVATIONS_KEY, Tag.TAG_COMPOUND);
             int start = Math.max(0, storedObservations.size() - MAX_SUPPORTED_OBSERVATIONS_PER_PLAYER);
-            for (int observationIndex = start; observationIndex < storedObservations.size(); observationIndex++) {
+            for (int observationIndex = start;
+                    observationIndex < storedObservations.size()
+                            && acceptedObservations < MAX_SUPPORTED_TOTAL_OBSERVATIONS;
+                    observationIndex++) {
                 PlayerMemoryObservation observation = readObservation(
                         storedObservations.getCompound(observationIndex),
                         playerId,
@@ -90,6 +100,7 @@ public final class PlayerMemoryData extends SavedData {
                 );
                 if (observation != null) {
                     observations.addLast(observation);
+                    acceptedObservations++;
                 }
             }
             if (!observations.isEmpty()) {
@@ -97,6 +108,7 @@ public final class PlayerMemoryData extends SavedData {
                 acceptedPlayers++;
             }
         }
+        data.totalObservationCount = acceptedObservations;
         return data;
     }
 
@@ -173,7 +185,7 @@ public final class PlayerMemoryData extends SavedData {
         Deque<PlayerMemoryObservation> observations = observationsByPlayer.get(playerId);
         if (observations == null) {
             if (observationsByPlayer.size() >= MAX_SUPPORTED_PLAYERS) {
-                throw new IllegalStateException("The Watcher player memory capacity has been reached");
+                return;
             }
             observations = new ArrayDeque<>();
             observationsByPlayer.put(playerId, observations);
@@ -181,9 +193,14 @@ public final class PlayerMemoryData extends SavedData {
         if (observation.equals(observations.peekLast())) {
             return;
         }
+        if (totalObservationCount >= MAX_SUPPORTED_TOTAL_OBSERVATIONS) {
+            evictOldestObservation();
+        }
         observations.addLast(observation);
+        totalObservationCount++;
         while (observations.size() > boundedMaximum) {
             observations.removeFirst();
+            totalObservationCount--;
         }
         setDirty();
     }
@@ -207,9 +224,32 @@ public final class PlayerMemoryData extends SavedData {
             }
         }
         if (removed > 0) {
+            totalObservationCount -= removed;
             setDirty();
         }
         return removed;
+    }
+
+    private void evictOldestObservation() {
+        UUID oldestPlayerId = null;
+        long oldestGameTime = Long.MAX_VALUE;
+        for (Map.Entry<UUID, Deque<PlayerMemoryObservation>> entry : observationsByPlayer.entrySet()) {
+            PlayerMemoryObservation first = entry.getValue().peekFirst();
+            if (first != null && first.gameTime() < oldestGameTime) {
+                oldestGameTime = first.gameTime();
+                oldestPlayerId = entry.getKey();
+            }
+        }
+        if (oldestPlayerId == null) {
+            totalObservationCount = 0;
+            return;
+        }
+        Deque<PlayerMemoryObservation> oldest = observationsByPlayer.get(oldestPlayerId);
+        oldest.removeFirst();
+        totalObservationCount--;
+        if (oldest.isEmpty()) {
+            observationsByPlayer.remove(oldestPlayerId);
+        }
     }
 
     public List<PlayerMemoryObservation> getObservations(UUID playerId) {
