@@ -1,0 +1,80 @@
+package com.iustin.thewatcher.persistence;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class RecoveryJournalDataTest {
+    @Test
+    void roundTripsGameModeRecoveryAndConflictState() {
+        RecoveryJournalData original = new RecoveryJournalData();
+        UUID playerId = UUID.randomUUID();
+        original.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.SPECTATOR);
+        original.markGameModeConflict(playerId);
+
+        RecoveryJournalData restored = RecoveryJournalData.load(original.save(new CompoundTag()));
+
+        assertEquals(1, restored.gameModeEntries().size());
+        RecoveryJournalData.GameModeEntry entry = restored.gameModeEntries().get(0);
+        assertEquals(playerId, entry.playerId());
+        assertEquals(GameType.SURVIVAL, entry.original());
+        assertEquals(GameType.SPECTATOR, entry.applied());
+        assertTrue(entry.conflict());
+    }
+
+    @Test
+    void roundTripsBlockRecoveryIntentAndCopiesNbtPayloads() {
+        RecoveryJournalData original = new RecoveryJournalData();
+        UUID id = UUID.randomUUID();
+        CompoundTag originalState = NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState());
+        CompoundTag appliedState = NbtUtils.writeBlockState(Blocks.DIRT.defaultBlockState());
+        original.addBlockEntry(
+                id,
+                new ResourceLocation("minecraft", "overworld"),
+                new BlockPos(4, 70, 8),
+                originalState,
+                appliedState
+        );
+        originalState.putString("mutated_after_record", "must_not_leak");
+
+        RecoveryJournalData restored = RecoveryJournalData.load(original.save(new CompoundTag()));
+
+        assertEquals(1, restored.blockEntries().size());
+        RecoveryJournalData.BlockMutationEntry entry = restored.blockEntries().get(0);
+        assertEquals(id, entry.id());
+        assertEquals(new BlockPos(4, 70, 8), entry.position());
+        assertEquals(
+                NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState()),
+                entry.originalState()
+        );
+        assertFalse(entry.conflict());
+    }
+
+    @Test
+    void refusesDuplicateBlockPositionsAndDuplicatePlayerTransactions() {
+        RecoveryJournalData data = new RecoveryJournalData();
+        UUID playerId = UUID.randomUUID();
+        data.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.CREATIVE);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> data.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.ADVENTURE)
+        );
+
+        ResourceLocation dimension = new ResourceLocation("minecraft", "overworld");
+        CompoundTag state = NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState());
+        data.addBlockEntry(UUID.randomUUID(), dimension, new BlockPos(0, 64, 0), state, state);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> data.addBlockEntry(UUID.randomUUID(), dimension, new BlockPos(0, 64, 0), state, state)
+        );
+    }
+}
