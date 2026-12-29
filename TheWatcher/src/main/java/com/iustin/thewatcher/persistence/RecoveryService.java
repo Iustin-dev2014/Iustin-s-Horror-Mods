@@ -1,0 +1,268 @@
+package com.iustin.thewatcher.persistence;
+
+import com.iustin.thewatcher.config.WatcherConfig;
+import com.mojang.logging.LogUtils;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.BlockState;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import org.slf4j.Logger;
+
+/**
+ * Applies mutations only after their recovery intent is synchronously flushed to SavedData.
+ * Restoration is conditional: an administrator or another mod's later changes are never overwritten silently.
+ */
+public final class RecoveryService {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private RecoveryService() {
+        throw new IllegalStateException("Utility class");
+    }
+
+    public static boolean applyGameMode(ServerPlayer player, GameType desiredMode) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(desiredMode, "desiredMode");
+        GameType currentMode = player.gameMode.getGameModeForPlayer();
+        if (currentMode == desiredMode) {
+            return false;
+        }
+
+        MinecraftServer server = player.serverLevel().getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        journal.addGameModeEntry(player.getUUID(), currentMode, desiredMode);
+        flush(server);
+        if (!player.setGameMode(desiredMode)) {
+            journal.removeGameModeEntry(player.getUUID());
+            flush(server);
+            return false;
+        }
+        return true;
+    }
+
+    public static int applyBlockMutations(ServerLevel level, List<BlockMutationRequest> requests) {
+        Objects.requireNonNull(level, "level");
+        Objects.requireNonNull(requests, "requests");
+        if (requests.isEmpty()) {
+            return 0;
+        }
+        int maximum = WatcherConfig.SERVER.maximumWorldChangesPerEvent.get();
+        if (requests.size() > maximum) {
+            throw new IllegalArgumentException("Block mutation batch exceeds the configured per-event limit.");
+        }
+
+        Set<BlockPos> uniquePositions = new HashSet<>();
+        List<PreparedBlockMutation> prepared = new ArrayList<>(requests.size());
+        for (BlockMutationRequest request : requests) {
+            Objects.requireNonNull(request, "request");
+            BlockPos position = request.position().immutable();
+            if (!uniquePositions.add(position)) {
+                throw new IllegalArgumentException("A block mutation batch contains duplicate positions.");
+            }
+            if (!level.hasChunkAt(position)) {
+                throw new IllegalStateException("Refusing to load a chunk implicitly for world manipulation.");
+            }
+            BlockState original = level.getBlockState(position);
+            if (!original.equals(request.appliedState())) {
+                prepared.add(new PreparedBlockMutation(UUID.randomUUID(), position, original, request.appliedState()));
+            }
+        }
+        if (prepared.isEmpty()) {
+            return 0;
+        }
+
+        MinecraftServer server = level.getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        for (PreparedBlockMutation mutation : prepared) {
+            journal.addBlockEntry(
+                    mutation.id(),
+                    level.dimension().location(),
+                    mutation.position(),
+                    NbtUtils.writeBlockState(mutation.originalState()),
+                    NbtUtils.writeBlockState(mutation.appliedState())
+            );
+        }
+        flush(server);
+
+        int appliedCount = 0;
+        for (PreparedBlockMutation mutation : prepared) {
+            if (level.setBlock(mutation.position(), mutation.appliedState(), 3)) {
+                appliedCount++;
+            } else {
+                journal.removeBlockEntry(mutation.id());
+            }
+        }
+        flush(server);
+        return appliedCount;
+    }
+
+    public static void recover(MinecraftServer server) {
+        Objects.requireNonNull(server, "server");
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        if (!journal.hasPendingEntries()) {
+            return;
+        }
+
+        for (RecoveryJournalData.GameModeEntry entry : journal.gameModeEntries()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.playerId());
+            if (player != null) {
+                recoverGameMode(player, journal, entry);
+            }
+        }
+
+        for (RecoveryJournalData.BlockMutationEntry entry : journal.blockEntries()) {
+            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimension()));
+            if (level == null || !level.hasChunkAt(entry.position())) {
+                continue;
+            }
+            recoverBlock(level, journal, entry);
+        }
+        flush(server);
+    }
+
+    public static void recoverGameMode(ServerPlayer player) {
+        Objects.requireNonNull(player, "player");
+        MinecraftServer server = player.serverLevel().getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        journal.getGameModeEntry(player.getUUID()).ifPresent(entry -> recoverGameMode(player, journal, entry));
+        flush(server);
+    }
+
+    public static boolean resolveGameModeConflict(ServerPlayer player, boolean forceRestoreOriginal) {
+        Objects.requireNonNull(player, "player");
+        MinecraftServer server = player.serverLevel().getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(player.getUUID()).orElse(null);
+        if (entry == null || !entry.conflict()) {
+            return false;
+        }
+        if (forceRestoreOriginal && !player.setGameMode(entry.original())) {
+            return false;
+        }
+        journal.removeGameModeEntry(player.getUUID());
+        flush(server);
+        return true;
+    }
+
+    public static boolean resolveBlockConflict(
+            MinecraftServer server,
+            UUID entryId,
+            boolean forceRestoreOriginal
+    ) {
+        Objects.requireNonNull(server, "server");
+        Objects.requireNonNull(entryId, "entryId");
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        RecoveryJournalData.BlockMutationEntry entry = journal.getBlockEntry(entryId).orElse(null);
+        if (entry == null || !entry.conflict()) {
+            return false;
+        }
+        if (forceRestoreOriginal) {
+            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimension()));
+            if (level == null || !level.hasChunkAt(entry.position())) {
+                return false;
+            }
+            BlockState original = NbtUtils.readBlockState(
+                    server.registryAccess().registryOrThrow(Registries.BLOCK),
+                    entry.originalState()
+            );
+            if (!level.setBlock(entry.position(), original, 3)) {
+                return false;
+            }
+        }
+        journal.removeBlockEntry(entryId);
+        flush(server);
+        return true;
+    }
+
+    private static void recoverGameMode(
+            ServerPlayer player,
+            RecoveryJournalData journal,
+            RecoveryJournalData.GameModeEntry entry
+    ) {
+        GameType current = player.gameMode.getGameModeForPlayer();
+        if (current == entry.applied()) {
+            if (player.setGameMode(entry.original())) {
+                journal.removeGameModeEntry(entry.playerId());
+            } else {
+                journal.markGameModeConflict(entry.playerId());
+            }
+        } else if (current == entry.original()) {
+            journal.removeGameModeEntry(entry.playerId());
+        } else {
+            journal.markGameModeConflict(entry.playerId());
+            LOGGER.warn(
+                    "GameMode recovery conflict for player {}: expected {}, found {}. Preserving administrator change.",
+                    entry.playerId(),
+                    entry.applied(),
+                    current
+            );
+        }
+    }
+
+    private static void recoverBlock(
+            ServerLevel level,
+            RecoveryJournalData journal,
+            RecoveryJournalData.BlockMutationEntry entry
+    ) {
+        try {
+            BlockState original = NbtUtils.readBlockState(
+                    level.registryAccess().registryOrThrow(Registries.BLOCK),
+                    entry.originalState()
+            );
+            BlockState applied = NbtUtils.readBlockState(
+                    level.registryAccess().registryOrThrow(Registries.BLOCK),
+                    entry.appliedState()
+            );
+            BlockState current = level.getBlockState(entry.position());
+            if (current.equals(applied)) {
+                if (level.setBlock(entry.position(), original, 3)) {
+                    journal.removeBlockEntry(entry.id());
+                } else {
+                    journal.markBlockConflict(entry.id());
+                }
+            } else if (current.equals(original)) {
+                journal.removeBlockEntry(entry.id());
+            } else {
+                journal.markBlockConflict(entry.id());
+                LOGGER.warn(
+                        "World recovery conflict at {} {}: current block differs from both journal states; preserving it.",
+                        entry.dimension(),
+                        entry.position()
+                );
+            }
+        } catch (RuntimeException exception) {
+            journal.markBlockConflict(entry.id());
+            LOGGER.error("Unable to recover world mutation {} safely.", entry.id(), exception);
+        }
+    }
+
+    private static void flush(MinecraftServer server) {
+        server.overworld().getDataStorage().save();
+    }
+
+    public record BlockMutationRequest(BlockPos position, BlockState appliedState) {
+        public BlockMutationRequest {
+            position = Objects.requireNonNull(position, "position").immutable();
+            Objects.requireNonNull(appliedState, "appliedState");
+        }
+    }
+
+    private record PreparedBlockMutation(
+            UUID id,
+            BlockPos position,
+            BlockState originalState,
+            BlockState appliedState
+    ) {
+    }
+}
