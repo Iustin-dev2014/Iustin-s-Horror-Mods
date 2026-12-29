@@ -8,6 +8,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
       - name: Java 17
         uses: actions/setup-java@v4
         with:
@@ -4439,6 +4442,11 @@ jobs:
               }
           }
           EOF
+
+      - name: Cursed Structure and Field Manual
+        run: |
+          python3 -m pip install --quiet nbtlib pillow
+          python3 .github/scripts/generate_cursed_content.py
 
       - name: Compilare mod
         run: |
