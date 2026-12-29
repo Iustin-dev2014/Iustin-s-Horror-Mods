@@ -78,7 +78,7 @@ public final class PlayerBehaviorSensors {
             return;
         }
         BlockPos bedPosition = event.getOptionalPos().orElseThrow();
-        long gameTime = player.serverLevel().getGameTime();
+        long gameTime = player.serverLevel().getServer().overworld().getGameTime();
         record(player, ObservationType.SLEEPING_LOCATION, bedPosition, gameTime, "bed");
         record(player, ObservationType.BASE_LOCATION, bedPosition, gameTime, "sleeping_base_candidate");
     }
