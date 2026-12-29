@@ -41,7 +41,6 @@ public final class PlayerBehaviorSensors {
         if (event.phase != TickEvent.Phase.END
                 || !(event.player instanceof ServerPlayer player)
                 || !WatcherConfig.SERVER.enabled.get()
-                || !WatcherConfig.SERVER.enabled.get()
                 || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
             return;
         }
@@ -87,6 +86,7 @@ public final class PlayerBehaviorSensors {
     @SubscribeEvent
     public static void onBlockBreak(BlockEvent.BreakEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.enabled.get()
                 || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
             return;
         }
@@ -102,6 +102,7 @@ public final class PlayerBehaviorSensors {
     @SubscribeEvent
     public static void onBlockInteraction(PlayerInteractEvent.RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
+                || !WatcherConfig.SERVER.enabled.get()
                 || !WatcherConfig.SERVER.memorySensorsEnabled.get()) {
             return;
         }
