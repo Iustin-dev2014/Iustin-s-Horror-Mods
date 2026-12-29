@@ -4155,7 +4155,7 @@ jobs:
           }
           EOF
 
-          cat > $J/client/CorpseRenderer.java <<'EOF'
+          cat > $J/CorpseRenderer.java <<'EOF'
           package com.horror.monstervillager.client;
 
           import com.mojang.authlib.GameProfile;
