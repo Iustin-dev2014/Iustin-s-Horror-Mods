@@ -2,14 +2,17 @@ package com.iustin.thewatcher.event;
 
 import com.iustin.thewatcher.TheWatcher;
 import com.iustin.thewatcher.entity.WatcherEntity;
+import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
+import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
-import com.mojang.logging.LogUtils;
 
 @Mod.EventBusSubscriber(modid = TheWatcher.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class WatcherLifecycleEvents {
@@ -22,6 +25,19 @@ public final class WatcherLifecycleEvents {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         WatcherCoordinator.getActiveWatcherId(event.getServer());
+        RecoveryService.recover(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        RecoveryService.recover(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+            RecoveryService.recoverGameMode(player);
+        }
     }
 
     @SubscribeEvent
