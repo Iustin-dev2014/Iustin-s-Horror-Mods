@@ -67,15 +67,21 @@ public final class EncounterDirector {
         }
     }
 
-    public static void pinAdministratorTarget(MinecraftServer server, UUID playerId) {
-        Objects.requireNonNull(server, "server");
+    public static void pinAdministratorTarget(ServerPlayer actor, UUID playerId) {
+        Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(playerId, "playerId");
-        WorldStateData.get(server).setAdministratorTarget(playerId);
+        if (actor.level().isClientSide || !actor.hasPermissions(4)) {
+            throw new SecurityException("Pinning a Watcher target requires permission level 4.");
+        }
+        WorldStateData.get(actor.serverLevel().getServer()).setAdministratorTarget(playerId);
     }
 
-    public static void clearAdministratorTarget(MinecraftServer server) {
-        Objects.requireNonNull(server, "server");
-        WorldStateData.get(server).clearAdministratorTarget();
+    public static void clearAdministratorTarget(ServerPlayer actor) {
+        Objects.requireNonNull(actor, "actor");
+        if (actor.level().isClientSide || !actor.hasPermissions(4)) {
+            throw new SecurityException("Clearing a Watcher target requires permission level 4.");
+        }
+        WorldStateData.get(actor.serverLevel().getServer()).clearAdministratorTarget();
     }
 
     private static List<TargetCandidate> collectCandidates(
