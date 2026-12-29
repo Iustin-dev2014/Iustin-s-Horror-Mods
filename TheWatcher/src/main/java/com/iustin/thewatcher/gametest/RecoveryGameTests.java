@@ -90,6 +90,7 @@ public final class RecoveryGameTests {
                 "Expected the requested GameMode to be active."
         );
 
+        RecoveryJournalData.get(helper.getLevel().getServer()).markAllPending();
         RecoveryService.recoverGameMode(player);
 
         helper.assertTrue(
@@ -132,6 +133,7 @@ public final class RecoveryGameTests {
                 "Expected the journaled GameMode operation to apply."
         );
         helper.assertTrue(player.setGameMode(external), "Expected an external GameMode change to apply.");
+        RecoveryJournalData.get(helper.getLevel().getServer()).markAllPending();
         RecoveryService.recoverGameMode(player);
 
         helper.assertTrue(
