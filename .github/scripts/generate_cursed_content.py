@@ -420,7 +420,7 @@ tag.mkdir(parents=True, exist_ok=True)
     "size": 7,
     "start_height": {"absolute": 0},
     "project_start_to_heightmap": "WORLD_SURFACE_WG",
-    "max_distance_from_center": 128,
+    "max_distance_from_center": 116,
     "use_expansion_hack": False,
     "spawn_overrides": {}
 }, indent=2) + "\n", encoding="utf-8")
