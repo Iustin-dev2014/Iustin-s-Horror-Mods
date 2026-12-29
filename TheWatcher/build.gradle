@@ -20,7 +20,6 @@ minecraft {
         server { property 'forge.enabledGameTestNamespaces', 'the_watcher'; args '--nogui' }
         gameTestServer {
             property 'forge.enabledGameTestNamespaces', 'the_watcher'
-            setForceExit false
         }
         data {
             workingDirectory project.file('run-data')
