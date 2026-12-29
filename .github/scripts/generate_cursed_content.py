@@ -226,24 +226,37 @@ public final class ManualGrant {
 (JAVA / "CursedDungeonProtection.java").write_text(r'''package com.horror.monstervillager;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityTeleportEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.UUID;
+
 @Mod.EventBusSubscriber(modid = MonsterMod.ID)
 public final class CursedDungeonProtection {
+    private static final String ACTIVE = "monstervillager_cursed_active";
+    private static final String PROGRESS = "monstervillager_cursed_progress";
+    private static final String TOP_Y = "monstervillager_cursed_top_y";
+    private static final String MARKER_X = "monstervillager_cursed_marker_x";
+    private static final String MARKER_Z = "monstervillager_cursed_marker_z";
+    private static final java.util.Set<UUID> CORRECTIONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private CursedDungeonProtection() { }
 
     @SubscribeEvent
     public static void onTeleport(EntityTeleportEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !(player.level() instanceof ServerLevel level)) return;
-
+        if (CORRECTIONS.remove(player.getUUID())) return;
         if (insideMarkedRoom(level, event.getPrev()) || insideMarkedRoom(level, event.getTarget())) {
             event.setCanceled(true);
         }
@@ -263,19 +276,114 @@ public final class CursedDungeonProtection {
         if (insideMarkedRoom(level, event.getPos())) event.setCanceled(true);
     }
 
-    private static boolean insideMarkedRoom(ServerLevel level, Vec3 position) {
-        return insideMarkedRoom(level, BlockPos.containing(position));
+    @SubscribeEvent
+    public static void onProgressButton(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(player.level() instanceof ServerLevel level)
+                || !level.getBlockState(event.getPos()).is(Blocks.STONE_BUTTON)) return;
+
+        CompoundTag data = player.getPersistentData();
+        if (!data.getBoolean(ACTIVE)) {
+            Marker marker = findMarker(level, player.blockPosition());
+            if (marker == null) return;
+            int top = findTopMarkerY(level, marker.x(), marker.z(), player.getY());
+            if (top == Integer.MIN_VALUE) return;
+            data.putBoolean(ACTIVE, true);
+            data.putInt(TOP_Y, top);
+            data.putInt(MARKER_X, marker.x());
+            data.putInt(MARKER_Z, marker.z());
+        }
+
+        int stage = stageAt(data.getInt(TOP_Y), event.getPos().getY());
+        int progress = data.getInt(PROGRESS);
+        if (stage == progress + 1 && stage >= 1 && stage <= 9) {
+            data.putInt(PROGRESS, stage);
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Cursed Trial " + stage + "/10 cleared. The next seal is open."), true);
+        }
     }
 
-    private static boolean insideMarkedRoom(ServerLevel level, BlockPos origin) {
-        for (BlockPos marker : BlockPos.betweenClosed(
-                origin.offset(-4, -4, -4), origin.offset(4, 4, 4))) {
-            if (level.getBlockState(marker).is(net.minecraft.world.level.block.Blocks.STRUCTURE_VOID)) {
-                return true;
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
+                || !(player.level() instanceof ServerLevel level)) return;
+
+        CompoundTag data = player.getPersistentData();
+        if (!data.getBoolean(ACTIVE)) {
+            if (player.tickCount % 10 != 0) return;
+            Marker marker = findMarker(level, player.blockPosition());
+            if (marker == null) return;
+            int top = findTopMarkerY(level, marker.x(), marker.z(), player.getY());
+            if (top == Integer.MIN_VALUE) return;
+            data.putBoolean(ACTIVE, true);
+            data.putInt(TOP_Y, top);
+            data.putInt(MARKER_X, marker.x());
+            data.putInt(MARKER_Z, marker.z());
+        } else if (player.tickCount % 20 == 0
+                && findMarker(level, player.blockPosition()) == null) {
+            data.putBoolean(ACTIVE, false);
+            return;
+        }
+
+        int stage = stageAt(data.getInt(TOP_Y), player.getY());
+        int progress = data.getInt(PROGRESS);
+        int allowedStage = Math.min(10, progress + 1);
+        if (stage <= allowedStage || stage > 10) return;
+
+        double targetY = data.getInt(TOP_Y) - 7 - (8 * allowedStage);
+        double targetX = data.getInt(MARKER_X) + 0.5D;
+        double targetZ = data.getInt(MARKER_Z) + 0.5D;
+        CORRECTIONS.add(player.getUUID());
+        try {
+            player.teleportTo(targetX, targetY, targetZ);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.fallDistance = 0F;
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "The seal rejects you. Find and activate the hidden trial button."), true);
+        } finally {
+            CORRECTIONS.remove(player.getUUID());
+        }
+    }
+
+    private static int stageAt(int topY, double y) {
+        double depth = topY - y;
+        if (depth <= 8D) return 0;
+        return Math.max(0, Math.min(10, (int) Math.ceil((depth - 8D) / 8D)));
+    }
+
+    private static boolean insideMarkedRoom(ServerLevel level, Vec3 position) {
+        return findMarker(level, BlockPos.containing(position)) != null;
+    }
+
+    private static boolean insideMarkedRoom(ServerLevel level, BlockPos position) {
+        return findMarker(level, position) != null;
+    }
+
+    private static Marker findMarker(ServerLevel level, BlockPos origin) {
+        Marker nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-4, -4, -4), origin.offset(4, 4, 4))) {
+            if (!level.getBlockState(pos).is(Blocks.STRUCTURE_VOID)) continue;
+            double distance = pos.distSqr(origin);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = new Marker(pos.getX(), pos.getY(), pos.getZ());
             }
         }
-        return false;
+        return nearest;
     }
+
+    private static int findTopMarkerY(ServerLevel level, int x, int z, double fromY) {
+        int start = Math.max(level.getMinBuildHeight(), (int) Math.floor(fromY) - 4);
+        int end = Math.min(level.getMaxBuildHeight(), start + 128);
+        int top = Integer.MIN_VALUE;
+        for (int y = start; y < end; y++) {
+            if (level.getBlockState(new BlockPos(x, y, z)).is(Blocks.STRUCTURE_VOID)) top = y;
+        }
+        return top;
+    }
+
+    private record Marker(int x, int y, int z) { }
 }
 ''', encoding="utf-8")
 
@@ -424,7 +532,8 @@ def make_entrance():
     t.set(30, 3, 2, "minecraft:air")
     t.set(30, 0, 8, "minecraft:jigsaw", {"orientation": "down_east"},
           jigsaw_nbt("monstervillager:entrance", "monstervillager:down", "monstervillager:cursed/room_01"))
-    add_marker_grid(t, 4, (26, 30, 34), (4, 8, 12))
+    add_marker_grid(t, 4, (24, 30, 36), (2, 8, 14))
+    add_marker_grid(t, 9, (24, 30, 36), (2, 8, 14))
     t.save("entrance")
 
 def spawner_nbt(entity_id):
@@ -492,18 +601,19 @@ def make_room(stage):
         for z in range(9, 12):
             t.set(x, 0, z, "minecraft:air")
             t.set(x, 7, z, "minecraft:air")
-    t.set(10, 0, 10, "minecraft:jigsaw", {"orientation": "up_east"},
+    t.set(10, 7, 10, "minecraft:jigsaw", {"orientation": "up_east"},
           jigsaw_nbt("monstervillager:down", "monstervillager:up",
                      "monstervillager:cursed/room_02" if stage < 10 else "minecraft:empty"))
     if stage < 10:
-        t.set(10, 7, 10, "minecraft:jigsaw", {"orientation": "down_east"},
+        t.set(10, 0, 10, "minecraft:jigsaw", {"orientation": "down_east"},
               jigsaw_nbt("monstervillager:up", "monstervillager:down",
                          f"monstervillager:cursed/room_{stage + 1:02d}"))
     else:
-        t.set(10, 7, 10, "minecraft:bedrock")
+        t.set(10, 0, 10, "minecraft:bedrock")
 
     # Stage identity and anti-teleport / anti-build markers.
     add_marker_grid(t, 4, (4, 10, 16), (4, 10, 16))
+    t.set(10, 2, 1, "minecraft:stone_button", {"face":"wall","facing":"south","powered":"false"})
 
     # Visual staging: every chamber has a distinct palette and readable silhouette.
     for x in range(3, 18):
@@ -514,9 +624,9 @@ def make_room(stage):
         # Traversal: lava basin with separated safe platforms.
         for x in range(4, 17):
             for z in range(4, 17):
-                t.set(x, 6, z, "minecraft:lava")
+                t.set(x, 1, z, "minecraft:lava")
         for x, z in ((5,5),(8,7),(12,5),(15,8),(12,13),(8,15),(5,12),(15,15)):
-            t.set(x, 5, z, "minecraft:polished_blackstone")
+            t.set(x, 2, z, "minecraft:polished_blackstone")
     elif stage == 2:
         # Maze partitions; only narrow turns remain.
         for x in (5, 8, 11, 14, 17):
@@ -528,39 +638,39 @@ def make_room(stage):
         # Hostile arena with four spawners.
         for x, z, mob in ((4,4,"minecraft:zombie"),(16,4,"minecraft:skeleton"),
                           (4,16,"minecraft:zombie"),(16,16,"minecraft:skeleton")):
-            t.set(x, 5, z, "minecraft:spawner", block_nbt=spawner_nbt(mob))
-            t.set(x, 6, z, "minecraft:iron_bars")
+            t.set(x, 1, z, "minecraft:spawner", block_nbt=spawner_nbt(mob))
+            t.set(x, 2, z, "minecraft:iron_bars")
     elif stage == 4:
         # Observation / interaction room with decoy levers and lamps.
         for x, z in ((4,4),(16,4),(4,16),(16,16)):
-            t.set(x, 6, z, "minecraft:stone_bricks")
-            t.set(x, 5, z, "minecraft:lever", {"face":"floor","facing":"north","powered":"false"})
+            t.set(x, 1, z, "minecraft:stone_bricks")
+            t.set(x, 2, z, "minecraft:lever", {"face":"floor","facing":"north","powered":"false"})
         for x in range(7, 14):
-            t.set(x, 6, 10, "minecraft:redstone_lamp")
-        t.set(10, 6, 10, "minecraft:target")
+            t.set(x, 1, 10, "minecraft:redstone_lamp")
+        t.set(10, 1, 10, "minecraft:target")
     elif stage == 5:
         # Trap room: TNT clusters, pressure plates, dust, pistons, dispensers and tripwire.
         for x, z in ((4,4),(8,4),(12,4),(16,4),(4,8),(16,8),(4,12),(16,12),(4,16),(8,16),(12,16),(16,16)):
-            t.set(x, 6, z, "minecraft:stone_pressure_plate", {"powered":"false"})
-            t.set(x + (1 if x < 18 else -1), 6, z, "minecraft:redstone_wire",
+            t.set(x, 1, z, "minecraft:stone_pressure_plate", {"powered":"false"})
+            t.set(x + (1 if x < 18 else -1), 1, z, "minecraft:redstone_wire",
                   {"east":"side","north":"none","south":"none","west":"side","power":"0"})
-            t.set(x + (2 if x < 17 else -2), 6, z, "minecraft:tnt")
+            t.set(x + (2 if x < 17 else -2), 1, z, "minecraft:tnt")
         for x, z, facing in ((2,10,"east"),(18,10,"west"),(10,2,"south"),(10,18,"north")):
-            t.set(x, 5, z, "minecraft:sticky_piston", {"extended":"false","facing":facing})
-            t.set(x, 6, z, "minecraft:dispenser", {"facing":facing,"triggered":"false"})
+            t.set(x, 1, z, "minecraft:sticky_piston", {"extended":"false","facing":facing})
+            t.set(x, 2, z, "minecraft:dispenser", {"facing":facing,"triggered":"false"})
         for x in range(5, 16):
-            t.set(x, 6, 10, "minecraft:tripwire", {"attached":"false","disarmed":"false","powered":"false"})
+            t.set(x, 1, 10, "minecraft:tripwire", {"attached":"false","disarmed":"false","powered":"false"})
         for x in (5, 15):
-            t.set(x, 6, 10, "minecraft:tripwire_hook", {"attached":"false","facing":"east","powered":"false"})
+            t.set(x, 1, 10, "minecraft:tripwire_hook", {"attached":"false","facing":"east","powered":"false"})
         for x, z in ((6,6),(14,6),(6,14),(14,14)):
-            t.set(x, 6, z, "minecraft:magma_block")
+            t.set(x, 1, z, "minecraft:magma_block")
     elif stage == 6:
         # Narrow parkour islands over a damaging floor.
         for x in range(2, 19):
             for z in range(2, 19):
-                t.set(x, 6, z, "minecraft:magma_block")
+                t.set(x, 1, z, "minecraft:magma_block")
         for x, z in ((3,3),(6,6),(9,9),(12,12),(15,15),(17,17),(15,5),(5,15)):
-            t.set(x, 5, z, "minecraft:polished_blackstone_bricks")
+            t.set(x, 2, z, "minecraft:polished_blackstone_bricks")
     elif stage == 7:
         # A second maze with misleading dead-end alcoves.
         for z in (5, 8, 11, 14, 17):
@@ -572,24 +682,24 @@ def make_room(stage):
         # Timed-looking traversal room with soul fire and narrow bridges.
         for x in range(3, 18):
             for z in range(3, 18):
-                t.set(x, 6, z, "minecraft:soul_fire")
+                t.set(x, 1, z, "minecraft:lava")
         for x, z in ((4,4),(7,6),(10,8),(13,10),(16,12),(13,15),(9,16),(5,13)):
-            t.set(x, 5, z, "minecraft:cracked_polished_blackstone_bricks")
+            t.set(x, 2, z, "minecraft:cracked_polished_blackstone_bricks")
     elif stage == 9:
         # Final combat chamber, spawners and an exposed central arena.
         for x, z, mob in ((4,4,"minecraft:ravager"),(16,4,"minecraft:witch"),
                           (4,16,"minecraft:pillager"),(16,16,"minecraft:ravager")):
-            t.set(x, 5, z, "minecraft:spawner", block_nbt=spawner_nbt(mob))
+            t.set(x, 2, z, "minecraft:spawner", block_nbt=spawner_nbt(mob))
         for x in range(6, 15):
-            t.set(x, 6, 6, "minecraft:iron_bars")
-            t.set(x, 6, 14, "minecraft:iron_bars")
+            t.set(x, 1, 6, "minecraft:iron_bars")
+            t.set(x, 1, 14, "minecraft:iron_bars")
     elif stage == 10:
         # Reliquary chest with the exact five ingredients requested.
-        t.set(10, 6, 10, "minecraft:chest", {"facing":"north","type":"single","waterlogged":"false"}, chest_nbt())
+        t.set(10, 1, 10, "minecraft:chest", {"facing":"north","type":"single","waterlogged":"false"}, chest_nbt())
         for x, z in ((8,8),(12,8),(8,12),(12,12)):
-            t.set(x, 6, z, "minecraft:crying_obsidian")
+            t.set(x, 1, z, "minecraft:crying_obsidian")
         for x, z in ((9,9),(11,9),(9,11),(11,11)):
-            t.set(x, 5, z, "minecraft:soul_lantern")
+            t.set(x, 2, z, "minecraft:soul_lantern")
     t.save(f"room_{stage:02d}")
 
 make_entrance()
