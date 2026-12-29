@@ -46,7 +46,7 @@ public final class PlayerBehaviorSensors {
         }
 
         int tickCount = player.tickCount;
-        long gameTime = player.serverLevel().getGameTime();
+        long gameTime = player.serverLevel().getServer().overworld().getGameTime();
         if (SensorSamplingPolicy.shouldSample(tickCount, ROUTE_SAMPLE_INTERVAL_TICKS)) {
             record(player, ObservationType.ROUTE_POINT, player.blockPosition(), gameTime, "movement");
         }
@@ -94,7 +94,7 @@ public final class PlayerBehaviorSensors {
                 player,
                 ObservationType.PLAYER_ACTION,
                 event.getPos(),
-                player.serverLevel().getGameTime(),
+                player.serverLevel().getServer().overworld().getGameTime(),
                 "block_break"
         );
     }
