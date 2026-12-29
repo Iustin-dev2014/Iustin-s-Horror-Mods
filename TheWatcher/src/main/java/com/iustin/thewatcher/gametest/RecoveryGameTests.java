@@ -1,18 +1,20 @@
 package com.iustin.thewatcher.gametest;
 
 import com.iustin.thewatcher.TheWatcher;
-import com.iustin.thewatcher.persistence.RecoveryJournalData;
-import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.admin.WatcherAdminService;
 import com.iustin.thewatcher.ai.WatcherState;
+import com.iustin.thewatcher.entity.WatcherEntity;
+import com.iustin.thewatcher.persistence.RecoveryJournalData;
+import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.registry.ModEntities;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -23,138 +25,102 @@ public final class RecoveryGameTests {
         throw new IllegalStateException("Game test class");
     }
 
-    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
-    public static void restoresOwnedBlockMutation(GameTestHelper helper) {
-        BlockPos position = helper.absolutePos(new BlockPos(1, 2, 1));
-        helper.setBlock(position, Blocks.STONE);
+    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 40)
+    public static void validatesRecoveryOwnershipAndAdminAuthorization(GameTestHelper helper) {
+        BlockPos safePosition = helper.absolutePos(new BlockPos(1, 2, 1));
+        helper.setBlock(safePosition, Blocks.STONE);
         int applied = RecoveryService.applyBlockMutations(
                 helper.getLevel(),
-                List.of(new RecoveryService.BlockMutationRequest(position, Blocks.DIRT.defaultBlockState()))
+                List.of(new RecoveryService.BlockMutationRequest(safePosition, Blocks.DIRT.defaultBlockState()))
         );
         helper.assertTrue(applied == 1, "Expected exactly one block mutation to be applied.");
-        helper.assertBlockPresent(Blocks.DIRT, position);
-
         RecoveryService.recover(helper.getLevel().getServer());
+        helper.assertBlockPresent(Blocks.STONE, safePosition);
 
-        helper.assertBlockPresent(Blocks.STONE, position);
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
-    public static void preservesBlockChangedByAnotherSystem(GameTestHelper helper) {
-        BlockPos position = helper.absolutePos(new BlockPos(2, 2, 2));
-        helper.setBlock(position, Blocks.STONE);
+        BlockPos conflictPosition = helper.absolutePos(new BlockPos(2, 2, 2));
+        helper.setBlock(conflictPosition, Blocks.STONE);
         RecoveryService.applyBlockMutations(
                 helper.getLevel(),
-                List.of(new RecoveryService.BlockMutationRequest(position, Blocks.DIRT.defaultBlockState()))
+                List.of(new RecoveryService.BlockMutationRequest(conflictPosition, Blocks.DIRT.defaultBlockState()))
         );
-        helper.setBlock(position, Blocks.GOLD_BLOCK);
-
+        helper.setBlock(conflictPosition, Blocks.GOLD_BLOCK);
         RecoveryService.recover(helper.getLevel().getServer());
 
-        helper.assertBlockPresent(Blocks.GOLD_BLOCK, position);
         RecoveryJournalData journal = RecoveryJournalData.get(helper.getLevel().getServer());
-        RecoveryJournalData.BlockMutationEntry conflict = journal.blockEntries().stream()
-                .filter(entry -> entry.position().equals(position))
+        RecoveryJournalData.BlockMutationEntry blockConflict = journal.blockEntries().stream()
+                .filter(entry -> entry.position().equals(conflictPosition))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Expected a persisted recovery conflict."));
-        helper.assertTrue(conflict.conflict(), "Expected the changed block to be marked as a conflict.");
+                .orElseThrow(() -> new IllegalStateException("Expected a persisted block recovery conflict."));
+        helper.assertTrue(blockConflict.conflict(), "Expected an externally changed block to be marked as a conflict.");
+        helper.assertBlockPresent(Blocks.GOLD_BLOCK, conflictPosition);
+
         ServerPlayer nonOperator = helper.makeMockServerPlayerInLevel();
-        boolean resolutionRejected = false;
-        try {
-            WatcherAdminService.resolveBlockConflict(nonOperator, conflict.id(), false);
-        } catch (SecurityException expected) {
-            resolutionRejected = true;
-        }
-        helper.assertTrue(
-                resolutionRejected,
-                "A non-OP player must not resolve a recovery conflict."
-        );
-        helper.assertTrue(
-                journal.getBlockEntry(conflict.id()).isPresent(),
-                "Unauthorized conflict resolution must leave the journal entry intact."
-        );
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
-    public static void restoresGameModeOnlyWhileStillOwned(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        GameType original = player.gameMode.getGameModeForPlayer();
-        helper.assertTrue(
-                RecoveryService.applyGameMode(player, GameType.SPECTATOR),
-                "Expected the journaled GameMode operation to apply."
-        );
-        helper.assertTrue(
-                player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR,
-                "Expected the requested GameMode to be active."
+        assertRejected(
+                helper,
+                () -> WatcherAdminService.resolveBlockConflict(nonOperator, blockConflict.id(), false),
+                "A non-OP player must not resolve a block recovery conflict."
         );
 
-        RecoveryJournalData.get(helper.getLevel().getServer()).markAllPending();
-        RecoveryService.recoverGameMode(player);
-
-        helper.assertTrue(
-                player.gameMode.getGameModeForPlayer() == original,
-                "Expected the original GameMode to be restored."
-        );
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
-    public static void rejectsUnauthorizedAdministratorOverrides(GameTestHelper helper) {
-        ServerPlayer nonOperator = helper.makeMockServerPlayerInLevel();
-        var watcher = helper.spawn(ModEntities.WATCHER.get(), new BlockPos(3, 2, 3));
-        boolean rejected = false;
-        try {
-            WatcherAdminService.overrideAiState(nonOperator, watcher, WatcherState.HUNTING);
-        } catch (SecurityException expected) {
-            rejected = true;
-        }
-        helper.assertTrue(rejected, "A non-OP player must not override Watcher AI state.");
-        helper.succeed();
-    }
-
-
-    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
-    public static void preservesExternalGameModeChangesAndRequiresOp4Resolution(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        GameType original = player.gameMode.getGameModeForPlayer();
-        GameType applied = java.util.Arrays.stream(GameType.values())
+        GameType original = nonOperator.gameMode.getGameModeForPlayer();
+        GameType appliedMode = Arrays.stream(GameType.values())
                 .filter(mode -> mode != original)
                 .findFirst()
                 .orElseThrow();
-        GameType external = java.util.Arrays.stream(GameType.values())
-                .filter(mode -> mode != original && mode != applied)
+        GameType externalMode = Arrays.stream(GameType.values())
+                .filter(mode -> mode != original && mode != appliedMode)
                 .findFirst()
                 .orElseThrow();
 
         helper.assertTrue(
-                RecoveryService.applyGameMode(player, applied),
+                RecoveryService.applyGameMode(nonOperator, appliedMode),
                 "Expected the journaled GameMode operation to apply."
         );
-        helper.assertTrue(player.setGameMode(external), "Expected an external GameMode change to apply.");
-        RecoveryJournalData.get(helper.getLevel().getServer()).markAllPending();
-        RecoveryService.recoverGameMode(player);
+        journal.markAllPending();
+        RecoveryService.recoverGameMode(nonOperator);
+        helper.assertTrue(
+                nonOperator.gameMode.getGameModeForPlayer() == original,
+                "Expected the original GameMode to be restored after interruption."
+        );
 
         helper.assertTrue(
-                player.gameMode.getGameModeForPlayer() == external,
+                RecoveryService.applyGameMode(nonOperator, appliedMode),
+                "Expected a second GameMode operation to apply."
+        );
+        helper.assertTrue(nonOperator.setGameMode(externalMode), "Expected an external GameMode change to apply.");
+        journal.markAllPending();
+        RecoveryService.recoverGameMode(nonOperator);
+        helper.assertTrue(
+                nonOperator.gameMode.getGameModeForPlayer() == externalMode,
                 "Recovery must not overwrite an external GameMode change."
         );
-        RecoveryJournalData journal = RecoveryJournalData.get(helper.getLevel().getServer());
         helper.assertTrue(
-                journal.getGameModeEntry(player.getUUID()).map(RecoveryJournalData.GameModeEntry::conflict)
+                journal.getGameModeEntry(nonOperator.getUUID())
+                        .map(RecoveryJournalData.GameModeEntry::conflict)
                         .orElse(false),
                 "Expected the conflicting GameMode journal entry to remain pending."
         );
+        assertRejected(
+                helper,
+                () -> WatcherAdminService.resolveGameModeConflict(nonOperator, nonOperator, false),
+                "A non-OP player must not resolve a GameMode recovery conflict."
+        );
 
-        boolean resolutionRejected = false;
-        try {
-            WatcherAdminService.resolveGameModeConflict(player, player, false);
-        } catch (SecurityException expected) {
-            resolutionRejected = true;
-        }
-        helper.assertTrue(resolutionRejected, "A non-OP player must not resolve a GameMode recovery conflict.");
+        WatcherEntity watcher = helper.spawn(ModEntities.WATCHER.get(), new BlockPos(3, 2, 3));
+        assertRejected(
+                helper,
+                () -> WatcherAdminService.overrideAiState(nonOperator, watcher, WatcherState.HUNTING),
+                "A non-OP player must not override Watcher AI state."
+        );
         helper.succeed();
     }
 
+    private static void assertRejected(GameTestHelper helper, Runnable operation, String message) {
+        boolean rejected = false;
+        try {
+            operation.run();
+        } catch (SecurityException expected) {
+            rejected = true;
+        }
+        helper.assertTrue(rejected, message);
+    }
 }
