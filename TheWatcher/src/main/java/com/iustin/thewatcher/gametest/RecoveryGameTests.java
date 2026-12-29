@@ -40,7 +40,7 @@ public final class RecoveryGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 20)
+    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
     public static void preservesBlockChangedByAnotherSystem(GameTestHelper helper) {
         BlockPos position = helper.absolutePos(new BlockPos(2, 2, 2));
         helper.setBlock(position, Blocks.STONE);
@@ -59,14 +59,25 @@ public final class RecoveryGameTests {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Expected a persisted recovery conflict."));
         helper.assertTrue(conflict.conflict(), "Expected the changed block to be marked as a conflict.");
+        ServerPlayer nonOperator = helper.makeMockServerPlayerInLevel();
+        boolean resolutionRejected = false;
+        try {
+            WatcherAdminService.resolveBlockConflict(nonOperator, conflict.id(), false);
+        } catch (SecurityException expected) {
+            resolutionRejected = true;
+        }
         helper.assertTrue(
-                RecoveryService.resolveBlockConflict(helper.getLevel().getServer(), conflict.id(), false),
-                "Expected the administrator's keep-current resolution to clear the journal entry."
+                resolutionRejected,
+                "A non-OP player must not resolve a recovery conflict."
+        );
+        helper.assertTrue(
+                journal.getBlockEntry(conflict.id()).isPresent(),
+                "Unauthorized conflict resolution must leave the journal entry intact."
         );
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 20)
+    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
     public static void restoresGameModeOnlyWhileStillOwned(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         GameType original = player.gameMode.getGameModeForPlayer();
@@ -88,7 +99,7 @@ public final class RecoveryGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "minecraft", timeoutTicks = 20)
+    @GameTest(template = "empty", templateNamespace = TheWatcher.MOD_ID, timeoutTicks = 20)
     public static void rejectsUnauthorizedAdministratorOverrides(GameTestHelper helper) {
         ServerPlayer nonOperator = helper.makeMockServerPlayerInLevel();
         var watcher = helper.spawn(ModEntities.WATCHER.get(), new BlockPos(3, 2, 3));
