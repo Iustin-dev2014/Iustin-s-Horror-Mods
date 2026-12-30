@@ -57,11 +57,11 @@ public final class WatcherLifecycleEvents {
             return;
         }
 
-        if (RitualService.isWatcherBanishmentActive(serverLevel.getServer(), watcher.getUUID())) {
+        if (RitualService.isBanishmentActive(serverLevel.getServer())) {
             WorldStateData.get(serverLevel.getServer()).releaseWatcher(watcher.getUUID());
             event.setCanceled(true);
             LOGGER.debug(
-                    "Rejected banished Watcher {} until its persisted banishment deadline.",
+                    "Rejected Watcher {} while the world's temporary ritual banishment is active.",
                     watcher.getUUID()
             );
             return;
