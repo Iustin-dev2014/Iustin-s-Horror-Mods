@@ -186,6 +186,36 @@ class Handler(BaseHTTPRequestHandler):
             if not session: self.reply(401,{"error":"Autentificare necesară."}); return
             if path=="/api/state": self.reply(200,{"csrf":session["csrf"],"projects":PROJECTS,"state":public_state(),"uptime":now()-STARTED}); return
             if path=="/api/projects": self.reply(200,{"projects":PROJECTS}); return
+            query=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            if path=="/api/files":
+                project=next((p for p in PROJECTS if p["id"]==query.get("project",[""])[0]),None)
+                if not project: self.reply(400,{"error":"Proiect invalid."}); return
+                base=(ROOT/project["path"]).resolve()
+                files=[]
+                ignored={".git",".gradle","build","node_modules",".venv","__pycache__"}
+                for item in base.rglob("*"):
+                    if not item.is_file() or any(part in ignored for part in item.parts): continue
+                    resolved=item.resolve()
+                    try: relative=resolved.relative_to(base)
+                    except ValueError: continue
+                    files.append({"path":relative.as_posix(),"size":resolved.stat().st_size})
+                    if len(files)>=1000: break
+                self.reply(200,{"project":project["name"],"files":files}); return
+            if path=="/api/file":
+                project=next((p for p in PROJECTS if p["id"]==query.get("project",[""])[0]),None)
+                relative=query.get("path",[""])[0]
+                if not project or not relative or Path(relative).is_absolute() or ".." in Path(relative).parts:
+                    self.reply(400,{"error":"Proiect sau cale invalidă."}); return
+                base=(ROOT/project["path"]).resolve()
+                target=(base/relative).resolve()
+                try: target.relative_to(base)
+                except ValueError: self.reply(403,{"error":"Calea solicitată nu este permisă."}); return
+                if not target.is_file(): self.reply(404,{"error":"Fișierul nu există."}); return
+                if target.stat().st_size>262144: self.reply(413,{"error":"Fișierul depășește limita de previzualizare de 256 KiB."}); return
+                try: content=target.read_text("utf-8")
+                except UnicodeDecodeError: self.reply(415,{"error":"Fișier binar; previzualizarea text nu este disponibilă."}); return
+                except OSError: self.reply(404,{"error":"Fișierul nu poate fi citit."}); return
+                self.reply(200,{"path":relative,"content":content,"size":target.stat().st_size}); return
             self.reply(404,{"error":"Not found"}); return
         if path=="/" or path=="/index.html":
             try: data=(STATIC/"index.html").read_bytes()
