@@ -12,7 +12,7 @@ Safety invariants:
 - The configured interval, Fear threshold, chance, radius, and mutation budget bound the work.
 - One attempt samples at most 512 candidate positions and applies at most 64 mutations, further limited by `maximumWorldChangesPerEvent`.
 - Unloaded chunks are skipped. The system never force-loads chunks.
-- Only trapdoors and fence gates with an unpowered state are eligible. Doors, containers, inventories, block entities, arbitrary blocks, and powered redstone devices are excluded.
+- Only trapdoors and fence gates with an unpowered state are eligible. The allowlist is enforced both by the gameplay service and at the recovery-service boundary. Doors, containers, inventories, block entities, arbitrary blocks, and powered redstone devices are excluded.
 - `RecoveryService.applyBlockMutations` writes and flushes the original/applied block-state journal before changing the world.
 - Existing lifecycle recovery restores owned changes when the Watcher is removed, enters the DISAPPEARING AI state, gameplay is disabled, or the server stops. Recovery remains conditional on the live state still matching the mod-applied state.
 
@@ -67,6 +67,6 @@ New settings are in `the_watcher-server.toml`:
 
 ## Automated tests and remaining work
 
-Pure policy tests cover Fear/hallucination/random GameMode triggers, input bounds, world-manipulation chance boundaries, and preservation of known recovery conflicts.
+Pure policy tests cover Fear/hallucination/random GameMode triggers, input bounds, world-manipulation chance boundaries, the strict block-state allowlist, idempotent recovery scheduling, and preservation of known recovery conflicts.
 
 The OP4 Recovery Review UI is not implemented in this phase slice yet. The server-side list and resolution APIs are ready for Control Panel integration. Dedicated-server GameTests, Checkstyle, full Gradle build, and multiplayer smoke testing must still run against the current branch head before Phase 4 can be marked complete.
