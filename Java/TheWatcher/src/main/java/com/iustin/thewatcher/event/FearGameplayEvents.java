@@ -2,6 +2,7 @@ package com.iustin.thewatcher.event;
 
 import com.iustin.thewatcher.TheWatcher;
 import com.iustin.thewatcher.fear.FearGameplayService;
+import com.iustin.thewatcher.gamemode.GameModeOwnershipService;
 import com.iustin.thewatcher.ritual.RitualService;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
@@ -35,6 +36,7 @@ public final class FearGameplayEvents {
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            GameModeOwnershipService.onPlayerLogout(player);
             RitualService.cancelFor(player, "The ritual was abandoned when its channeler disconnected.");
         }
     }
