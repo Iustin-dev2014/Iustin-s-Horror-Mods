@@ -4,11 +4,14 @@ Original materials authored by Iustin are subject to the repository's proprietar
 Third-party materials remain subject to their respective licenses and terms.
 -->
 
+> [!CAUTION]
+> **© 2026 Iustin — All rights reserved.** Original materials are proprietary. Copying, modifying, redistributing, or using them commercially without prior written permission is prohibited. Third-party materials remain under their respective licenses. **Full terms: [Iustin Proprietary No-Use License (IPNUL) 1.0](LICENSE).**
+
 <div align="center">
 
 <img src="https://capsule-render.vercel.app/api?type=venom&color=0:07111F,45:164B72,100:6B3FA0&height=220&section=header&text=IUSTIN'S%20MINECRAFT%20NEXUS&fontSize=38&fontColor=FFFFFF&animation=twinkling" width="100%" alt="Animated Iustin's Minecraft Nexus banner" />
 
-<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=800&size=21&duration=2200&pause=500&color=62D8FF&center=true&vCenter=true&width=1000&lines=ONE+HUB.+COUNTLESS+WORLDS.;JAVA+MODS+%7C+BEDROCK+ADD-ONS;BUILT+FOR+CREATIVITY%2C+ENGINEERING+AND+PLAY;CREATED+BY+IUSTIN" alt="Animated Nexus identity messages" />
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=800&size=21&duration=1800&pause=350&color=62D8FF&center=true&vCenter=true&width=1000&lines=ONE+HUB.+COUNTLESS+WORLDS.;JAVA+MODS+%7C+BEDROCK+ADD-ONS;BUILT+FOR+CREATIVITY%2C+ENGINEERING+AND+PLAY;CREATED+BY+IUSTIN" alt="Animated Nexus identity messages" />
 
 ![Creator](https://img.shields.io/badge/CREATOR-IUSTIN-6C63FF?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/MINECRAFT-JAVA%20%2B%20BEDROCK-2EA043?style=for-the-badge)
@@ -41,7 +44,7 @@ Third-party materials remain subject to their respective licenses and terms.
 - [Build and installation](#-building-and-installing-projects)
 - [Contributing and feedback](#-community-contributions-and-feedback)
 - [Intellectual property](#-rights-licensing-and-third-party-materials)
-- [FAQ](#-frequently-asked-questions)
+- [Open ideas and future possibilities](#-open-ideas-creative-direction-and-future-possibilities)\n- [FAQ](#-frequently-asked-questions)
 
 ---
 
@@ -135,6 +138,10 @@ A project does not need to be large to be valuable. A focused utility can have a
 
 ## ☕ Minecraft Java Edition
 
+<div align="center">
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&size=17&duration=1900&pause=350&color=55C7FF&center=true&vCenter=true&width=820&lines=FORGE+%7C+NEOFORGE+%7C+FABRIC;MODS+%7C+PLUGINS+%7C+TOOLS;ENGINEERED+FOR+THE+JAVA+ECOSYSTEM" alt="Animated Java Edition section title" />
+</div>
+
 Java Edition projects may use different loaders and server platforms depending on their purpose. The repository can accommodate independent projects for ecosystems such as:
 
 - **Forge** — projects built for Forge-supported Minecraft versions.
@@ -150,6 +157,10 @@ Each Java project should document its exact Minecraft version, loader or server 
 The Java side of the Nexus prioritizes clean separation between client-only presentation and server-authoritative gameplay. Multiplayer-sensitive actions should be validated on the server, network messages should be treated as untrusted input, and expensive work should be bounded rather than placed carelessly in hot tick paths.
 
 ## 🧱 Minecraft Bedrock Edition
+
+<div align="center">
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&size=17&duration=1900&pause=350&color=68E0A3&center=true&vCenter=true&width=820&lines=BEHAVIOR+PACKS+%7C+RESOURCE+PACKS;SCRIPT+API+%7C+CUSTOM+EXPERIENCES;BUILT+FOR+THE+BEDROCK+ECOSYSTEM" alt="Animated Bedrock Edition section title" />
+</div>
 
 Bedrock Edition is a first-class part of the Nexus vision. The repository is intended to host add-ons that use Bedrock's resource-pack and behavior-pack systems, while keeping their structure distinct from Java Edition projects.
 
@@ -177,14 +188,13 @@ Java and Bedrock projects may share a creative theme or gameplay idea, but their
 
 The repository is a collection of separate projects. A project directory should contain only the source, resources, build files, tests, and documentation that belong to that project, unless a shared tool is intentionally maintained at repository level.
 
-Current project workspaces on the development branch include:
+Current project workspaces on the `main` branch include:
 
 | Project | Edition / platform | Current role |
 |---|---|---|
 | [Monster Villager](MonsterVillager/) | Java Edition · Forge 1.20.1 | Existing standalone mod project |
-| [The Watcher](TheWatcher/) | Java Edition · Forge 1.20.1 | Independent project under staged development |
 
-The project list above reflects workspaces present in this branch. It is not a promise that every project is already available as a public release. Check each project's own documentation and release notes.
+This list reflects the project workspace currently present on `main`. It is not a promise that every concept or planned project is already available as a public release. Check each project's own documentation and release notes.
 
 ### Recommended project boundaries
 
@@ -243,6 +253,10 @@ A green CI run confirms only the checks that actually ran. It does not automatic
 Release notes should identify the exact project, version, Minecraft edition, game version, loader or pack requirements, dependencies, installation procedure, and known issues. Artifacts should be traceable to a source revision wherever practical.
 
 ## 🏗️ Engineering and quality standards
+
+<div align="center">
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&size=17&duration=1850&pause=350&color=FFB86B&center=true&vCenter=true&width=820&lines=ARCHITECTURE+FIRST.;PERFORMANCE+MATTERS.;TEST.+VERIFY.+DOCUMENT.;BUILT+TO+BE+MAINTAINED." alt="Animated engineering standards title" />
+</div>
 
 The Nexus aims to make technical quality a shared expectation while allowing each project to choose the architecture appropriate to its platform.
 
@@ -381,6 +395,10 @@ Contributions should be scoped, documented, and consistent with the relevant pro
 
 ## 🔐 Rights, licensing, and third-party materials
 
+<div align="center">
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&size=16&duration=1800&pause=400&color=FF6B8A&center=true&vCenter=true&width=820&lines=RESPECT+CREATORS.;RESPECT+LICENSES.;ASK+BEFORE+REUSING+PROPRIETARY+WORK." alt="Animated rights and licensing message" />
+</div>
+
 This repository includes a custom proprietary notice named **Iustin Proprietary No-Use License (IPNUL) 1.0**. Read the [LICENSE](LICENSE) file before using, copying, modifying, or redistributing original materials covered by it.
 
 The custom license is intended to make the default permissions for original materials owned or controlled by Iustin explicit. No general open-source reuse permission is granted by the repository's public visibility. Written permission may be required for reproduction, modification, redistribution, incorporation into another project, or commercial use of covered materials.
@@ -390,6 +408,143 @@ This notice does not claim ownership over Minecraft, Mojang or Microsoft materia
 GitHub's Terms of Service govern platform-level actions such as viewing and forking public repositories. The custom license does not override those terms, and this README is not legal advice. Where a project includes third-party assets or dependencies, its documentation should identify them and preserve the applicable notices.
 
 For permission requests, identify the exact project and files, the intended use, whether the use is commercial, the distribution method, and whether modifications are required. Obtain written permission before using covered materials beyond the permissions actually granted.
+
+## 💡 Open ideas, creative direction, and future possibilities
+
+The Nexus is deliberately open to new directions. Its catalogue should not be limited by the creator's current interests, the projects already in development, or the conventions of existing Minecraft mods. A strong proposal can come from a player, server owner, builder, mod developer, artist, tester, or someone who simply imagines a different way to experience the game.
+
+The ideas below are a source of inspiration, not a fixed roadmap. They are not promises, release dates, or claims that the features already exist. Suggestions can be changed, combined, simplified, rejected, or developed into entirely new projects when a better solution emerges.
+
+### New gameplay experiences
+
+- Modular skill trees with optional specializations and meaningful trade-offs.
+- Quest systems that react to player choices and world state.
+- Exploration mechanics that reward curiosity rather than repetitive grinding.
+- Dynamic difficulty that responds to context without unfairly scaling every encounter.
+- Optional survival rules for temperature, injuries, fatigue, or environmental hazards.
+- New combat styles with readable telegraphs, counterplay, and accessibility settings.
+- Progression systems designed for both solo play and cooperative groups.
+- Configurable world events that create memorable moments without overwhelming normal gameplay.
+- Challenge modes with clear rules, replay value, and server-side validation.
+- Small quality-of-life features that remove friction without removing meaningful gameplay.
+
+### World-building and exploration
+
+- Structures with environmental storytelling, layered secrets, and multiple discovery paths.
+- Dungeons that use procedural variation while preserving intentional encounter design.
+- New dimensions with distinct mechanics rather than only different terrain and colors.
+- Biomes with unique interactions, ambient behavior, and reasons to revisit them.
+- Player-built settlements that can gain functionality through optional progression.
+- Dynamic points of interest that change after important world events.
+- Better tools for builders, map makers, and adventure creators.
+- Configurable structure placement and world-generation controls for modpack authors.
+- Lore fragments and collectibles that can be enabled or disabled independently.
+- Exploration content that remains compatible with existing worlds whenever technically possible.
+
+### Creatures, NPCs, and AI
+
+- Creatures with readable behavior states and consistent rules.
+- NPC schedules, relationships, and contextual reactions to player actions.
+- Boss encounters with multiple phases and clear counterplay.
+- Companion systems with configurable autonomy and respectful pathfinding.
+- Faction systems that make the world feel connected.
+- Perception systems based on sound, visibility, distance, and environmental context.
+- AI memory that is bounded, persistent where appropriate, and safe to recover.
+- Better tools for debugging navigation, targeting, and entity state transitions.
+- Difficulty profiles that change behavior rather than only inflating health.
+- Optional accessibility controls for intense visual, audio, or camera effects.
+
+### Technology, automation, and utilities
+
+- Modular machines with transparent inputs, outputs, and upgrade paths.
+- Storage and logistics systems that expose clear limits and failure states.
+- Server administration tools with permission checks and audit history.
+- Diagnostics for tick time, entity counts, chunk activity, and common configuration mistakes.
+- Developer utilities for inspecting registries, data, tags, and runtime state.
+- Optional APIs that allow other projects to integrate without hard dependencies.
+- Data migration helpers for configuration and persistent world data.
+- Tools for validating resource packs, behavior packs, manifests, and metadata.
+- Automation systems that are configurable and avoid unbounded background work.
+- Lightweight utilities that solve one problem well instead of creating another framework.
+
+### Bedrock and cross-platform creativity
+
+- Behavior packs with clear manifest dependencies and engine-version requirements.
+- Resource packs with consistent visual language and optional variants.
+- Combined add-ons whose behavior and resource components are versioned together.
+- Script API experiments isolated behind explicit version requirements.
+- World templates and curated experiences where distribution rights permit.
+- Shared design concepts that can be reimagined separately for Java and Bedrock.
+- Documentation that explains platform differences instead of pretending the implementations are identical.
+- Validation tools that catch missing UUIDs, dependencies, and malformed JSON before release.
+
+### Tools for creators and server owners
+
+- Configuration presets for common play styles and server sizes.
+- Admin interfaces with confirmation for destructive actions and a clear audit trail.
+- Import and export formats for supported configuration and history data.
+- Safe backup and recovery workflows for persistent world changes.
+- Compatibility reports that distinguish tested combinations from theoretical compatibility.
+- Test-world utilities that make reproducing issues faster.
+- Performance profiles with conservative defaults and explicit resource budgets.
+- Documentation templates that make independent projects easier to understand.
+- Release automation that publishes only verified artifacts and accurate metadata.
+- Optional integration hooks for modpacks, plugins, and companion tools.
+
+### Visual, audio, and accessibility ideas
+
+- Configurable particles, animations, ambient audio, and environmental feedback.
+- Clear visual indicators for mechanics that otherwise rely on hidden rules.
+- Separate sliders or toggles for camera shake, flashes, distortion, and intense sounds.
+- Subtitles or contextual sound indicators where appropriate.
+- High-contrast interface options and scalable UI elements.
+- Localization-ready text and consistent translation keys.
+- Resource-pack-friendly presentation wherever the platform allows it.
+- Cosmetic options that do not alter gameplay balance.
+- Audio mixing that avoids sudden volume spikes and overlapping sound clutter.
+- Performance-aware effects with graceful fallbacks on lower-end systems.
+
+### How ideas are evaluated
+
+A proposal does not need to arrive as a complete technical specification. A short explanation of the intended experience is enough to begin a useful discussion. The implementation can be designed collaboratively after the problem and constraints are understood.
+
+Useful questions include:
+
+1. What experience or problem is the idea trying to address?
+2. Who benefits: a solo player, a server owner, a creator, or a mod developer?
+3. Which Minecraft edition and versions should be considered?
+4. Is the feature essential, optional, configurable, or purely cosmetic?
+5. What should happen in multiplayer, on dedicated servers, and after reconnecting?
+6. What happens when a player dies, changes dimension, reloads the world, or removes a dependency?
+7. Can the feature be disabled without corrupting saved data?
+8. What are the likely performance costs and how can they be bounded?
+9. Does the idea require external libraries, assets, APIs, or permissions?
+10. How will success be tested and communicated to users?
+
+### Room for alternative solutions
+
+The first suggested implementation is not automatically the best one. A proposal may be reworked when a simpler, safer, more maintainable, or more performant design exists. The goal is to preserve the intended player experience while choosing an implementation that fits the platform and the long-term health of the project.
+
+Possible outcomes include:
+
+- Implementing the original idea as described.
+- Splitting a large feature into smaller independent components.
+- Making an intrusive mechanic optional or configurable.
+- Replacing a complex system with a smaller and more reliable alternative.
+- Moving a feature into a separate project to preserve modularity.
+- Providing a compatibility layer instead of a hard dependency.
+- Delaying a feature until the target platform exposes a stable API.
+- Declining a proposal when it creates unacceptable security, licensing, or maintenance risks.
+
+### Feedback is genuinely welcome
+
+Constructive criticism is useful, including feedback that challenges an existing design. Reports about confusing interfaces, excessive resource use, poor compatibility, accessibility problems, or unnecessary complexity are just as valuable as requests for new features.
+
+When sharing an idea, explain what should improve and why. You are welcome to suggest a completely different direction, point out a better technical approach, propose a new project category, or recommend removing a feature that does not serve its purpose.
+
+No suggestion is guaranteed to be implemented. Proposals are evaluated against project scope, technical feasibility, compatibility, licensing, maintenance cost, and the experience they provide. A clear explanation of why an idea is not selected is preferable to implying that every suggestion will become a release.
+
+The Nexus should remain an evolving creative ecosystem: ambitious enough to explore unusual ideas, disciplined enough to validate them, and open enough to improve when someone brings a better solution.
 
 ## ❓ Frequently asked questions
 
@@ -443,11 +598,11 @@ Minecraft is a trademark of Mojang Studios. This independent repository is not a
 
 <div align="center">
 
-<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=900&size=22&duration=1900&pause=450&color=62D8FF&center=true&vCenter=true&width=1000&lines=THANK+YOU+FOR+EXPLORING+THE+NEXUS;CREATED+BY+IUSTIN;ONE+HUB.+COUNTLESS+WORLDS.;THE+NEXT+IDEA+STARTS+HERE." alt="Animated Nexus closing message" />
+<img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=900&size=22&duration=1600&pause=350&color=62D8FF&center=true&vCenter=true&width=1000&lines=THANK+YOU+FOR+EXPLORING+THE+NEXUS;CREATED+BY+IUSTIN;ONE+HUB.+COUNTLESS+WORLDS.;THE+NEXT+IDEA+STARTS+HERE." alt="Animated Nexus closing message" />
 
 <img src="https://capsule-render.vercel.app/api?type=wave&color=0:07111F,50:164B72,100:090D1A&height=140&section=footer&animation=twinkling" width="100%" alt="Animated Nexus footer" />
 
-[⭐ Explore projects](.) · [📦 Releases](https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods/releases) · [📜 License](LICENSE) · [🐛 Report an issue](https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods/issues)
+[⭐ Explore projects](.) · [📦 Releases](https://github.com/Iustin-dev2014/Iustins-Minecraft-Nexus/releases) · [📜 License](LICENSE) · [🐛 Report an issue](https://github.com/Iustin-dev2014/Iustins-Minecraft-Nexus/issues)
 
 **Iustin's Minecraft Nexus — One hub. Countless worlds. Unlimited creativity.**
 
