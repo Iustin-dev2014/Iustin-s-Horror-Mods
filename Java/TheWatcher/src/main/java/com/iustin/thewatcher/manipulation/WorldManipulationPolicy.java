@@ -1,9 +1,37 @@
 package com.iustin.thewatcher.manipulation;
 
+import java.util.Objects;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+
 /** Pure policy for bounded world-manipulation attempts. */
 public final class WorldManipulationPolicy {
     private WorldManipulationPolicy() {
         throw new IllegalStateException("Utility class");
+    }
+
+    public static boolean isAllowedTransition(BlockState original, BlockState applied) {
+        Objects.requireNonNull(original, "original");
+        Objects.requireNonNull(applied, "applied");
+        if (original.hasBlockEntity()
+                || applied.hasBlockEntity()
+                || original.getBlock() != applied.getBlock()
+                || !original.hasProperty(BlockStateProperties.OPEN)
+                || !original.hasProperty(BlockStateProperties.POWERED)
+                || !applied.hasProperty(BlockStateProperties.OPEN)
+                || !applied.hasProperty(BlockStateProperties.POWERED)
+                || original.getValue(BlockStateProperties.POWERED)
+                || applied.getValue(BlockStateProperties.POWERED)
+                || (!(original.getBlock() instanceof TrapDoorBlock)
+                && !(original.getBlock() instanceof FenceGateBlock))) {
+            return false;
+        }
+        return original.setValue(
+                BlockStateProperties.OPEN,
+                !original.getValue(BlockStateProperties.OPEN)
+        ).equals(applied);
     }
 
     public static boolean shouldAttempt(
