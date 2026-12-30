@@ -40,23 +40,36 @@ The approved feature set is delivered in independently testable vertical slices.
 - [x] Dedicated GameTest server execution in CI.
 
 ## Phase 3 — Horror gameplay
-- [ ] Fear progression and HUD synchronization.
-- [ ] Hallucination event model and client presentation.
-- [ ] Audio/camera effects.
-- [ ] Ritual definitions, interruption, banishment, and defeat.
+- [x] Fear progression and HUD synchronization.
+- [x] Hallucination event model and client presentation.
+- [x] Audio/camera effects (vanilla ambient audio remains a documented placeholder).
+- [x] Ritual definitions, interruption, banishment, and ritual-only defeat.
+- [ ] Run Gradle unit tests, Checkstyle, build, and dedicated GameTests against the current branch head.
+- [ ] Complete dedicated-server and multiplayer smoke testing.
 
-### Phase 3 implementation snapshot — pending verification
-- Source implementation committed on feature/the-watcher.
+### Phase 3 implementation snapshot — implementation complete, validation pending
 - Fear progression is server-authoritative and per-player; offline Fear is frozen and the decay deadline is reset on login.
 - Hallucination packets are targeted to one player; client presentation is isolated from server gameplay state.
 - Echo Banishment binds to the canonical Watcher UUID, persists progress/deadlines, pauses if the entity withdraws or unloads, and rejects all Watcher entity joins during the temporary world-wide banishment window.
-- Automated Gradle build, unit tests, and dedicated-server smoke tests have not yet been run for this snapshot. Phase 3 remains unchecked until those validations pass.
+- Phase 3 source and unit-test additions are present in the feature branch. The latest known successful Actions run is commit 33b8544, which predates the Phase 3 implementation; it is not evidence that Phase 3 passed.
+- The Build Hub's The Watcher build runs `gradle --no-daemon clean test check build runGameTestServer`; it must be run against the current feature branch before Phase 3 can be declared fully verified.
 - Audio currently reuses a vanilla ambient sound; original audio assets and full entity animation/model work are not claimed as complete.
 
 ## Phase 4 — World and GameMode ownership
-- [ ] Gameplay integration of world mutation rules and selective Undo.
-- [ ] Safe restoration UX and crash-recovery conflict resolution UI.
-- [ ] GameMode manipulation triggers and complete gameplay ownership integration.
+- [x] Server-authoritative, bounded world manipulation for unpowered trapdoors and fence gates, with durable mutation journaling and lifecycle restoration.
+- [x] OP4-gated selective Undo API with live-state comparison and conflict preservation.
+- [x] Configurable GameMode triggers from high Fear, an actual hallucination event, or random chance; only the current Watcher target is affected.
+- [x] Restore owned GameMode changes on expiry, target change, logout/login recovery, Watcher removal, module disable, and server recovery.
+- [ ] OP4 Recovery Review UI for active mutations and conflicts, including explicit preserve/restore conflict resolution.
+- [ ] Run Gradle unit tests, Checkstyle, build, and dedicated GameTests against the current Phase 4 source.
+- [ ] Complete dedicated-server and multiplayer smoke testing.
+
+### Phase 4 implementation snapshot — initial gameplay slice
+- World manipulation changes only existing, unpowered trapdoors and fence gates. It samples a bounded number of positions, never force-loads chunks, and uses the existing recovery journal before applying a change.
+- Selective Undo restores a block only when its live state still equals the mod-applied state. If the live state differs from both recorded states, the operation becomes a conflict and leaves the external change untouched.
+- GameMode ownership uses the existing durable journal. External GameMode changes are preserved as conflicts and are not automatically retried; OP4 resolution remains explicit.
+- The Recovery Review UI is not implemented yet. The service exposes the server-side listing and resolution primitives for the later Control Panel integration.
+
 
 ## Phase 5 — Administration and API
 - [ ] Commands, OP4 Control Panel, admin item.
@@ -71,7 +84,8 @@ The approved feature set is delivered in independently testable vertical slices.
 
 ## Latest verified implementation snapshot
 - Branch: feature/the-watcher
-- Current source snapshot: 7d0085b586ca520fb2c107705ca5d91b8a750818
-- Phase 1 and 2 were previously validated by the earlier CI baseline. That result does not validate the current Phase 3 commit.
-- No GitHub Actions run is associated with the current Phase 3 commit. Do not treat source publication as a successful build.
+- Current source branch: feature/the-watcher.
+- Phase 1 and 2 have an earlier successful CI baseline; that result does not validate Phase 3 or Phase 4.
+- The latest known successful Actions run is commit 33b8544. The Phase 3 source commit 13a01c8 and the Phase 4 work added afterward have not yet been validated by a successful build run.
+- Do not treat source publication, a cancelled run, or an older successful run as a passing build.
 - This roadmap distinguishes automated validation from manual dedicated-server and multiplayer smoke testing.
