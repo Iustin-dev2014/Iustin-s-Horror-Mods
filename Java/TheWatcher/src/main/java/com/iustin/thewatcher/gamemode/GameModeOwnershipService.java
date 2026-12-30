@@ -112,7 +112,8 @@ public final class GameModeOwnershipService {
         return RecoveryJournalData.get(player.serverLevel().getServer())
                 .getGameModeEntry(player.getUUID())
                 .filter(entry -> !entry.conflict()
-                        && entry.applied() == player.gameMode.getGameModeForPlayer())
+                        && entry.applied() == player.gameMode.getGameModeForPlayer()
+                        && !player.getPersistentData().getString(OWNER_KEY).isBlank())
                 .isPresent();
     }
 
