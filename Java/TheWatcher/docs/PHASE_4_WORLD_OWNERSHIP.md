@@ -14,7 +14,7 @@ Safety invariants:
 - Unloaded chunks are skipped. The system never force-loads chunks.
 - Only trapdoors and fence gates with an unpowered state are eligible. Doors, containers, inventories, block entities, arbitrary blocks, and powered redstone devices are excluded.
 - `RecoveryService.applyBlockMutations` writes and flushes the original/applied block-state journal before changing the world.
-- Existing lifecycle recovery restores owned changes when the Watcher is removed, gameplay is disabled, or the server stops. Recovery remains conditional on the live state still matching the mod-applied state.
+- Existing lifecycle recovery restores owned changes when the Watcher is removed, enters the DISAPPEARING AI state, gameplay is disabled, or the server stops. Recovery remains conditional on the live state still matching the mod-applied state.
 
 ## Selective Undo and conflict handling
 
