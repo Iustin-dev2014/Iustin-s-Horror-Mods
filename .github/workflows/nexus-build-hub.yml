@@ -1,0 +1,150 @@
+name: Nexus Minecraft Build Hub
+on:
+  workflow_dispatch:
+    inputs:
+      session_minutes:
+        description: "Dashboard session duration (1–300 minutes)"
+        required: true
+        type: number
+        default: 60
+permissions:
+  contents: read
+concurrency:
+  group: nexus-build-hub-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-hub:
+    name: Start authenticated Minecraft Build Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+      - name: Validate session configuration
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.NEXUS_DASHBOARD_PASSWORD }}
+          SESSION_MINUTES: ${{ inputs.session_minutes }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DASHBOARD_PASSWORD" ]; then echo "::error::Missing NEXUS_DASHBOARD_PASSWORD secret."; exit 1; fi
+          if ! [[ "$SESSION_MINUTES" =~ ^[0-9]+$ ]] || [ "$SESSION_MINUTES" -lt 1 ] || [ "$SESSION_MINUTES" -gt 300 ]; then echo "::error::session_minutes must be 1..300."; exit 1; fi
+      - name: Install Java 8
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: gradle
+      - name: Install Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Install Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - name: Prepare isolated Python environment
+        run: |
+          set -euo pipefail
+          python3 -m venv .github/build-hub/.venv
+          .github/build-hub/.venv/bin/python -m pip install --disable-pip-version-check PyYAML
+          echo "$GITHUB_WORKSPACE/.github/build-hub/.venv/bin" >> "$GITHUB_PATH"
+      - name: Install Cloudflare Quick Tunnel
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb --output /tmp/cloudflared.deb
+          sudo dpkg -i /tmp/cloudflared.deb
+          cloudflared --version
+      - name: Start authenticated dashboard and Quick Tunnel
+        env:
+          NEXUS_DASHBOARD_PASSWORD: ${{ secrets.NEXUS_DASHBOARD_PASSWORD }}
+          SESSION_MINUTES: ${{ inputs.session_minutes }}
+          PORT: '8787'
+          PYTHON: ${{ github.workspace }}/.github/build-hub/.venv/bin/python
+        run: |
+          set -euo pipefail
+          mkdir -p .github/build-hub/artifacts .github/build-hub/logs
+          python3 .github/build-hub/server.py > .github/build-hub/logs/dashboard.log 2>&1 &
+          DASHBOARD_PID=$!
+          echo "$DASHBOARD_PID" > .github/build-hub/logs/dashboard.pid
+          cleanup() {
+            if [ -n "${TUNNEL_PID:-}" ]; then kill "$TUNNEL_PID" 2>/dev/null || true; fi
+            kill "$DASHBOARD_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for attempt in 1 2 3 4 5; do
+            echo "Dashboard health check ($attempt/5)..."
+            ready=0
+            for second in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:8787/health >/dev/null; then ready=1; break; fi
+              if ! kill -0 "$DASHBOARD_PID" 2>/dev/null; then cat .github/build-hub/logs/dashboard.log; exit 1; fi
+              sleep 1
+            done
+            if [ "$ready" -ne 1 ]; then echo "::error::Dashboard health check timed out."; exit 1; fi
+            TUNNEL_LOG=".github/build-hub/logs/cloudflared-attempt-${attempt}.log"
+            cloudflared tunnel --url http://127.0.0.1:8787 --no-autoupdate > "$TUNNEL_LOG" 2>&1 &
+            TUNNEL_PID=$!
+            TUNNEL_URL=""
+            for second in $(seq 1 45); do
+              TUNNEL_URL="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -n 1 || true)"
+              if [ -n "$TUNNEL_URL" ]; then break; fi
+              if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if [ -n "$TUNNEL_URL" ]; then
+              echo "NEXUS_BUILD_HUB_URL=$TUNNEL_URL" >> "$GITHUB_ENV"
+              {
+                echo "# Nexus Minecraft Build Hub"
+                echo
+                echo "**Dashboard:** $TUNNEL_URL"
+                echo
+                echo "**Session duration:** $SESSION_MINUTES minutes"
+                echo
+                echo "Authenticate with the repository secret NEXUS_DASHBOARD_PASSWORD."
+                echo
+                echo "> Temporary public URL. Dashboard password authentication is required."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::notice title=Nexus Build Hub::$TUNNEL_URL"
+              echo "Quick Tunnel established on attempt $attempt/5."
+              break
+            fi
+            echo "::warning::Quick Tunnel startup attempt $attempt/5 failed."
+            cat "$TUNNEL_LOG"
+            kill "$TUNNEL_PID" 2>/dev/null || true
+            wait "$TUNNEL_PID" 2>/dev/null || true
+            unset TUNNEL_PID
+            if [ "$attempt" -eq 5 ]; then echo "::error::Quick Tunnel failed after five attempts."; exit 1; fi
+            sleep 3
+          done
+          echo "Build Hub is available for $SESSION_MINUTES minutes."
+          remaining=$((SESSION_MINUTES * 60))
+          while [ "$remaining" -gt 0 ]; do
+            if ! kill -0 "$DASHBOARD_PID" 2>/dev/null; then echo "::error::Dashboard stopped unexpectedly."; cat .github/build-hub/logs/dashboard.log; exit 1; fi
+            if [ -n "${TUNNEL_PID:-}" ] && ! kill -0 "$TUNNEL_PID" 2>/dev/null; then echo "::error::Cloudflare Tunnel stopped unexpectedly."; cat "${TUNNEL_LOG:-}"; exit 1; fi
+            sleep 10
+            remaining=$((remaining - 10))
+          done
+          echo "Session duration reached."
+      - name: Upload build artifacts and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-build-hub-${{ github.run_number }}
+          path: |
+            .github/build-hub/artifacts/**
+            .github/build-hub/logs/**
+          if-no-files-found: warn
+          retention-days: 14
