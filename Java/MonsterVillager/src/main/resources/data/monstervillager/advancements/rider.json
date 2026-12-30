@@ -1,0 +1,10 @@
+{
+  "parent": "monstervillager:tamed",
+  "display": {
+    "icon": {"item": "minecraft:elytra"},
+    "title": {"translate": "advancements.monstervillager.rider.title"},
+    "description": {"translate": "advancements.monstervillager.rider.description"},
+    "frame": "goal", "show_toast": true, "announce_to_chat": true
+  },
+  "criteria": {"done": {"trigger": "minecraft:impossible"}}
+}

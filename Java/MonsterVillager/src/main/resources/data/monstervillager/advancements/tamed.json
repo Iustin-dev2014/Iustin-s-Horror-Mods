@@ -1,0 +1,10 @@
+{
+  "display": {
+    "icon": {"item": "monstervillager:cursed_command_block"},
+    "title": {"translate": "advancements.monstervillager.tamed.title"},
+    "description": {"translate": "advancements.monstervillager.tamed.description"},
+    "background": "minecraft:textures/block/crying_obsidian.png",
+    "frame": "challenge", "show_toast": true, "announce_to_chat": true
+  },
+  "criteria": {"done": {"trigger": "minecraft:impossible"}}
+}

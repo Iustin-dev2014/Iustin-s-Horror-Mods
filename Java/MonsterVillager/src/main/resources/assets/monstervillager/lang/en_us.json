@@ -1,0 +1,14 @@
+{
+  "entity.monstervillager.monster_villager": "Villager",
+  "item.monstervillager.monster_villager_spawn_egg": "Monster Villager Spawn Egg",
+  "item.monstervillager.cursed_command_block": "Cursed Command Block",
+  "death.attack.monstervillager.punch": "%1$s a devenit compost",
+  "key.categories.monstervillager": "Monster Villager",
+  "key.monstervillager.panel": "Panoul monstrului",
+  "key.monstervillager.down": "Zbor: coboara",
+  "advancements.monstervillager.tamed.title": "Stapanul Blestemat",
+  "advancements.monstervillager.tamed.description": "Ai imblanzit monstrul. Acum iti zambeste...",
+  "advancements.monstervillager.rider.title": "Calaretul Celest",
+  "advancements.monstervillager.rider.description": "Ai incalecat Gardianul",
+  "item.monstervillager.field_manual": "Monster Villager Field Manual"
+}
