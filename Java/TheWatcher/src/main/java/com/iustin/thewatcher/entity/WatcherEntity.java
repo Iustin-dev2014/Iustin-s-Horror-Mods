@@ -9,6 +9,7 @@ import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -115,6 +116,11 @@ public final class WatcherEntity extends Monster {
             throw new IllegalArgumentException("Ritual interruption requires a channeler in the Watcher's server level.");
         }
         aiController.ritualInterrupted(this, channeler, gameTime);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        return false;
     }
 
     @Override

@@ -71,8 +71,19 @@ public final class ClientHorrorEvents {
             graphics.fill(0, 0, edge, height, color);
             graphics.fill(width - edge, 0, width, height, color);
 
-            if (ClientHorrorState.activeHallucination() == HallucinationType.FALSE_SILHOUETTE
-                    || ClientHorrorState.activeHallucination() == HallucinationType.SHADOW_GLITCH) {
+            if (ClientHorrorState.activeHallucination() == HallucinationType.FALSE_SILHOUETTE) {
+                int figureX = width - edge - 24;
+                int figureY = Math.max(12, height / 2 - 42);
+                int figureAlpha = Math.min(190, 90 + (int) (intensity * 100.0F));
+                int silhouette = figureAlpha << 24;
+                graphics.fill(figureX + 6, figureY, figureX + 18, figureY + 13, silhouette);
+                graphics.fill(figureX + 9, figureY + 13, figureX + 15, figureY + 22, silhouette);
+                graphics.fill(figureX + 5, figureY + 22, figureX + 19, figureY + 56, silhouette);
+                graphics.fill(figureX + 1, figureY + 24, figureX + 5, figureY + 52, silhouette);
+                graphics.fill(figureX + 19, figureY + 24, figureX + 23, figureY + 52, silhouette);
+                graphics.fill(figureX + 6, figureY + 56, figureX + 10, figureY + 82, silhouette);
+                graphics.fill(figureX + 14, figureY + 56, figureX + 18, figureY + 82, silhouette);
+            } else if (ClientHorrorState.activeHallucination() == HallucinationType.SHADOW_GLITCH) {
                 int flashAlpha = Math.min(35, alpha / 2);
                 graphics.fill(0, 0, width, height, (flashAlpha << 24) | 0x00FFFFFF);
             }
