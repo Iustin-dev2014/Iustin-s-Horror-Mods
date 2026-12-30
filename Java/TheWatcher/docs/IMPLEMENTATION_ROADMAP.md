@@ -85,7 +85,7 @@ The approved feature set is delivered in independently testable vertical slices.
 ## Latest verified implementation snapshot
 - Branch: feature/the-watcher
 - Current source branch: feature/the-watcher.
-- Current source and test snapshot: facc2682686198f7390373dc1af7bb80050465c2.
+- Current source and test snapshot: 3adad85788b8b814905f9ce57d9237095145032c.
 - Phase 1 and 2 have an earlier successful CI baseline; that result does not validate Phase 3 or Phase 4.
 - The latest known successful Actions run is commit 33b8544. The Phase 3 source commit 13a01c8 and the Phase 4 work added afterward have not yet been validated by a successful build run.
 - Do not treat source publication, a cancelled run, or an older successful run as a passing build.
