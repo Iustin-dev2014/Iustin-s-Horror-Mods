@@ -71,7 +71,7 @@ The approved feature set is delivered in independently testable vertical slices.
 
 ## Latest verified implementation snapshot
 - Branch: feature/the-watcher
-- Current source snapshot: 01aafce1600a3124501ff41b3b72c2e73d55b0b8
+- Current source snapshot: 7d0085b586ca520fb2c107705ca5d91b8a750818
 - Phase 1 and 2 were previously validated by the earlier CI baseline. That result does not validate the current Phase 3 commit.
 - No GitHub Actions run is associated with the current Phase 3 commit. Do not treat source publication as a successful build.
 - This roadmap distinguishes automated validation from manual dedicated-server and multiplayer smoke testing.
