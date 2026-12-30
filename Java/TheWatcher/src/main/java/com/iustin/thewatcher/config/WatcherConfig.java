@@ -44,6 +44,22 @@ public final class WatcherConfig {
         public final ForgeConfigSpec.IntValue ritualInterruptionCooldownTicks;
         public final ForgeConfigSpec.IntValue ritualBanishmentTicks;
         public final ForgeConfigSpec.IntValue maximumWorldChangesPerEvent;
+        public final ForgeConfigSpec.BooleanValue worldManipulationEnabled;
+        public final ForgeConfigSpec.IntValue worldManipulationMinimumFear;
+        public final ForgeConfigSpec.IntValue worldManipulationIntervalTicks;
+        public final ForgeConfigSpec.IntValue worldManipulationChancePercent;
+        public final ForgeConfigSpec.IntValue worldManipulationRadius;
+        public final ForgeConfigSpec.BooleanValue gameModeManipulationEnabled;
+        public final ForgeConfigSpec.BooleanValue gameModeFearTriggerEnabled;
+        public final ForgeConfigSpec.BooleanValue gameModeHallucinationTriggerEnabled;
+        public final ForgeConfigSpec.IntValue gameModeRandomChancePercent;
+        public final ForgeConfigSpec.IntValue gameModeMinimumFear;
+        public final ForgeConfigSpec.IntValue gameModeEffectDurationTicks;
+        public final ForgeConfigSpec.IntValue gameModeEvaluationIntervalTicks;
+        public final ForgeConfigSpec.BooleanValue gameModeAllowSurvival;
+        public final ForgeConfigSpec.BooleanValue gameModeAllowAdventure;
+        public final ForgeConfigSpec.BooleanValue gameModeAllowSpectator;
+        public final ForgeConfigSpec.BooleanValue gameModeAllowCreative;
         public final ForgeConfigSpec.BooleanValue memorySensorsEnabled;
         public final ForgeConfigSpec.IntValue memoryRetentionDays;
         public final ForgeConfigSpec.IntValue maximumObservationsPerPlayer;
@@ -117,6 +133,41 @@ public final class WatcherConfig {
             builder.push("worldManipulation");
             maximumWorldChangesPerEvent = builder.comment("Maximum world mutations performed by one event.")
                     .defineInRange("maximumChangesPerEvent", 32, 0, 4096);
+            worldManipulationEnabled = builder.comment("Allow bounded, reversible manipulation of nearby trapdoors and fence gates.")
+                    .define("enabled", true);
+            worldManipulationMinimumFear = builder.comment("Minimum target Fear required before world manipulation can occur.")
+                    .defineInRange("minimumFear", 55, 0, 1000);
+            worldManipulationIntervalTicks = builder.comment("Minimum ticks between world manipulation attempts for one Watcher.")
+                    .defineInRange("intervalTicks", 200, 20, 12000);
+            worldManipulationChancePercent = builder.comment("Chance from 0 to 100 for a world manipulation attempt to run.")
+                    .defineInRange("chancePercent", 35, 0, 100);
+            worldManipulationRadius = builder.comment("Maximum horizontal radius around the current target for safe block-state changes.")
+                    .defineInRange("radius", 8, 2, 24);
+            builder.pop();
+
+            builder.push("gameModeManipulation");
+            gameModeManipulationEnabled = builder.comment("Allow temporary GameMode changes for the current Watcher target only.")
+                    .define("enabled", true);
+            gameModeFearTriggerEnabled = builder.comment("Allow a GameMode event when the current target reaches the configured Fear threshold.")
+                    .define("fearTriggerEnabled", true);
+            gameModeHallucinationTriggerEnabled = builder.comment("Allow a GameMode event after a private hallucination is actually sent to the current target.")
+                    .define("hallucinationTriggerEnabled", true);
+            gameModeRandomChancePercent = builder.comment("Additional random GameMode trigger chance per evaluation interval.")
+                    .defineInRange("randomChancePercent", 3, 0, 100);
+            gameModeMinimumFear = builder.comment("Minimum Fear required for Fear-based and random GameMode triggers.")
+                    .defineInRange("minimumFear", 70, 0, 1000);
+            gameModeEffectDurationTicks = builder.comment("Duration of a temporary mod-owned GameMode change.")
+                    .defineInRange("durationTicks", 200, 20, 12000);
+            gameModeEvaluationIntervalTicks = builder.comment("Minimum ticks between GameMode trigger evaluations.")
+                    .defineInRange("evaluationIntervalTicks", 200, 20, 12000);
+            gameModeAllowSurvival = builder.comment("Allow Survival as a temporary destination GameMode.")
+                    .define("allowSurvival", true);
+            gameModeAllowAdventure = builder.comment("Allow Adventure as a temporary destination GameMode.")
+                    .define("allowAdventure", true);
+            gameModeAllowSpectator = builder.comment("Allow Spectator as a temporary destination GameMode.")
+                    .define("allowSpectator", false);
+            gameModeAllowCreative = builder.comment("Allow Creative as a temporary destination GameMode.")
+                    .define("allowCreative", false);
             builder.pop();
 
             builder.push("memory");
