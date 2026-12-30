@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.hallucination;
 
 import com.iustin.thewatcher.config.WatcherConfig;
+import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.gamemode.GameModeOwnershipService;
 import com.iustin.thewatcher.network.HallucinationPacket;
 import com.iustin.thewatcher.network.WatcherNetwork;
@@ -13,7 +14,7 @@ public final class HallucinationService {
         throw new IllegalStateException("Utility class");
     }
 
-    public static void evaluate(ServerPlayer player, int fear) {
+    public static void evaluate(ServerPlayer player, int fear, WatcherEntity nearestWatcher) {
         if (!WatcherConfig.SERVER.hallucinationsEnabled.get()
                 || fear < WatcherConfig.SERVER.hallucinationMinimumFear.get()) {
             return;
@@ -48,6 +49,6 @@ public final class HallucinationService {
                 player,
                 new HallucinationPacket(selected, duration, intensity, audioEnabled, cameraEnabled)
         );
-        GameModeOwnershipService.onHallucination(player);
+        GameModeOwnershipService.onHallucination(player, nearestWatcher);
     }
 }
