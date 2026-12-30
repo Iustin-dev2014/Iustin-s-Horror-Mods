@@ -4,8 +4,10 @@ import com.iustin.thewatcher.TheWatcher;
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.persistence.RitualWorldData;
+import com.iustin.thewatcher.persistence.WorldStateData;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -79,6 +81,7 @@ public final class RitualService {
                 level.dimension().location(),
                 altar,
                 player.getUUID(),
+                watcher.getUUID(),
                 0,
                 overworldTime
         ));
@@ -122,11 +125,14 @@ public final class RitualService {
         int progress = session.progress();
         int interruptionPenalty = WatcherConfig.SERVER.ritualInterruptionPenaltyPercent.get();
         int interruptionRadius = WatcherConfig.SERVER.ritualInterruptionRadius.get();
-        WatcherEntity watcher = findWatcher(ritualLevel, session.altar(), interruptionRadius);
+        WatcherEntity watcher = findWatcher(server, session.watcherId());
+        boolean canInterrupt = watcher != null
+                && watcher.serverLevel() == ritualLevel
+                && watcher.distanceToSqr(Vec3.atCenterOf(session.altar()))
+                <= interruptionRadius * (double) interruptionRadius
+                && watcher.hasLineOfSight(player);
 
-        if (watcher != null
-                && watcher.hasLineOfSight(player)
-                && gameTime >= session.nextInterruptionGameTime()) {
+        if (canInterrupt && gameTime >= session.nextInterruptionGameTime()) {
             progress = RitualProgressPolicy.afterInterruption(progress, requiredTicks, interruptionPenalty);
             long nextInterruption = gameTime + RitualDefinition.ECHO_BANISHMENT.interruptionCooldownTicks();
             data.updateProgress(progress, nextInterruption);
@@ -142,14 +148,15 @@ public final class RitualService {
         progress = Math.min(requiredTicks, progress + 1);
         data.updateProgress(progress, session.nextInterruptionGameTime());
         if (progress >= requiredTicks) {
-            data.completeBanishment(gameTime + WatcherConfig.SERVER.ritualBanishmentTicks.get());
-            WatcherEntity banishedWatcher = findWatcher(
-                    ritualLevel,
-                    session.altar(),
-                    RitualDefinition.ECHO_BANISHMENT.activationRadius()
+            data.completeBanishment(
+                    session.watcherId(),
+                    gameTime + WatcherConfig.SERVER.ritualBanishmentTicks.get()
             );
+            WatcherEntity banishedWatcher = findWatcher(server, session.watcherId());
             if (banishedWatcher != null && !banishedWatcher.isRemoved()) {
                 banishedWatcher.discard();
+            } else {
+                WorldStateData.get(server).releaseWatcher(session.watcherId());
             }
             player.displayClientMessage(
                     Component.literal("THE WATCHER HAS BEEN BANISHED. The world is temporarily safe."),
@@ -175,6 +182,12 @@ public final class RitualService {
     public static boolean isBanishmentActive(MinecraftServer server) {
         Objects.requireNonNull(server, "server");
         return RitualWorldData.get(server).isBanished(server.overworld().getGameTime());
+    }
+
+    public static boolean isWatcherBanishmentActive(MinecraftServer server, UUID watcherId) {
+        Objects.requireNonNull(server, "server");
+        Objects.requireNonNull(watcherId, "watcherId");
+        return RitualWorldData.get(server).isBanished(watcherId, server.overworld().getGameTime());
     }
 
     private static boolean isValidAltar(ServerLevel level, BlockPos center) {
@@ -209,5 +222,15 @@ public final class RitualService {
                         right.distanceToSqr(Vec3.atCenterOf(center))
                 ))
                 .orElse(null);
+    }
+
+    private static WatcherEntity findWatcher(MinecraftServer server, UUID watcherId) {
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(watcherId);
+            if (entity instanceof WatcherEntity watcher && !watcher.isRemoved()) {
+                return watcher;
+            }
+        }
+        return null;
     }
 }

@@ -11,8 +11,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 
 public final class FearGameplayService {
+    private static final String NEXT_FEAR_DECAY_KEY = "the_watcher_next_fear_decay";
+
     private FearGameplayService() {
         throw new IllegalStateException("Utility class");
+    }
+
+    public static void onPlayerLogin(ServerPlayer player) {
+        long nextDecay = player.serverLevel().getGameTime()
+                + WatcherConfig.SERVER.fearDecayIntervalTicks.get();
+        player.getPersistentData().putLong(NEXT_FEAR_DECAY_KEY, nextDecay);
     }
 
     public static void tick(ServerPlayer player) {
@@ -73,12 +81,26 @@ public final class FearGameplayService {
                         gain
                 );
             }
-        } else if (gameTime % WatcherConfig.SERVER.fearDecayIntervalTicks.get() == 0L) {
-            fear = FearService.setFear(
-                    player.serverLevel().getServer(),
-                    player.getUUID(),
-                    FearProgressionPolicy.safeDecay(fear.value(), maximumFear)
+            player.getPersistentData().putLong(
+                    NEXT_FEAR_DECAY_KEY,
+                    gameTime + WatcherConfig.SERVER.fearDecayIntervalTicks.get()
             );
+        } else {
+            long nextDecay = player.getPersistentData().getLong(NEXT_FEAR_DECAY_KEY);
+            if (nextDecay <= 0L) {
+                nextDecay = gameTime + WatcherConfig.SERVER.fearDecayIntervalTicks.get();
+                player.getPersistentData().putLong(NEXT_FEAR_DECAY_KEY, nextDecay);
+            } else if (gameTime >= nextDecay) {
+                fear = FearService.setFear(
+                        player.serverLevel().getServer(),
+                        player.getUUID(),
+                        FearProgressionPolicy.safeDecay(fear.value(), maximumFear)
+                );
+                player.getPersistentData().putLong(
+                        NEXT_FEAR_DECAY_KEY,
+                        gameTime + WatcherConfig.SERVER.fearDecayIntervalTicks.get()
+                );
+            }
         }
 
         boolean hudVisible = WatcherConfig.SERVER.fearHudEnabled.get()

@@ -4,7 +4,7 @@
 
 ## Fear progression
 
-Fear is stored per player UUID in the existing Overworld SavedData. Online players gain Fear once per second while a Watcher is within the configured proximity radius. Line of sight and Hunting/Attack states add configurable pressure. Fear decays by one point on a configurable interval only while the Watcher is not nearby. Offline players are not ticked, so their Fear remains frozen.
+Fear is stored per player UUID in the existing Overworld SavedData. Online players gain Fear once per second while a Watcher is within the configured proximity radius. Line of sight and Hunting/Attack states add configurable pressure. Fear decays by one point on a per-player deadline only while the Watcher is not nearby. The deadline is reset on login, so offline time does not change Fear.
 
 The Fear HUD is sent only to the affected client and is visible only while the Watcher is nearby, the HUD is enabled, and the configured threshold is met.
 
@@ -23,9 +23,9 @@ The first ritual definition is **Echo Banishment**:
 3. Place a Soul Torch on top of each Crying Obsidian block.
 4. While a Watcher is active within 64 blocks, right-click the Lodestone with an Echo Shard in the main hand.
 
-The server consumes one Echo Shard (unless the player is in Creative) and starts a single world-wide ritual session. The channeler must remain alive, in the same dimension, and within three blocks of the altar. The Watcher can interrupt while it is within the configured interruption radius and has line of sight to the channeler. An interruption removes the configured percentage of progress and places the Watcher into its Ritual Interrupted AI state.
+The server consumes one Echo Shard (unless the player is in Creative) and starts a single world-wide ritual session bound to the exact Watcher UUID. The channeler must remain alive, in the same dimension, and within three blocks of the altar. The Watcher can interrupt while it is within the configured interruption radius and has line of sight to the channeler. An interruption removes the configured percentage of progress and places the Watcher into its Ritual Interrupted AI state.
 
-Completing the configured channel time discards the active Watcher and stores a temporary banishment deadline against Overworld game time. This is a ritual-only defeat path; ordinary combat remains non-permanent. The persisted banishment marker is exposed for encounter/spawn gating. The natural spawn director must consult this marker when its spawning phase is implemented.
+Completing the configured channel time discards the exact Watcher UUID and stores a temporary banishment deadline against Overworld game time. If the entity is currently unloaded, its canonical lease is released and its UUID is rejected if the old entity attempts to rejoin before the deadline. This is a ritual-only defeat path; ordinary combat remains non-permanent. The persisted banishment marker is exposed for encounter/spawn gating. The natural spawn director must consult the global banishment marker when its spawning phase is implemented.
 
 ## Configuration
 

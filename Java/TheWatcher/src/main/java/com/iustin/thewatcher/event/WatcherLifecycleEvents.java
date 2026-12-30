@@ -4,6 +4,8 @@ import com.iustin.thewatcher.TheWatcher;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
+import com.iustin.thewatcher.persistence.WorldStateData;
+import com.iustin.thewatcher.ritual.RitualService;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -52,6 +54,16 @@ public final class WatcherLifecycleEvents {
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
         if (!(event.getEntity() instanceof WatcherEntity watcher)
                 || !(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+
+        if (RitualService.isWatcherBanishmentActive(serverLevel.getServer(), watcher.getUUID())) {
+            WorldStateData.get(serverLevel.getServer()).releaseWatcher(watcher.getUUID());
+            event.setCanceled(true);
+            LOGGER.debug(
+                    "Rejected banished Watcher {} until its persisted banishment deadline.",
+                    watcher.getUUID()
+            );
             return;
         }
 
