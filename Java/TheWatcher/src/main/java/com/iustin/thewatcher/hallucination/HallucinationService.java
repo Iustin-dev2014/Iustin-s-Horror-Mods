@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.hallucination;
 
 import com.iustin.thewatcher.config.WatcherConfig;
+import com.iustin.thewatcher.gamemode.GameModeOwnershipService;
 import com.iustin.thewatcher.network.HallucinationPacket;
 import com.iustin.thewatcher.network.WatcherNetwork;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,5 +48,6 @@ public final class HallucinationService {
                 player,
                 new HallucinationPacket(selected, duration, intensity, audioEnabled, cameraEnabled)
         );
+        GameModeOwnershipService.onHallucination(player);
     }
 }
