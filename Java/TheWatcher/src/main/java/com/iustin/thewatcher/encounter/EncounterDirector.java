@@ -7,6 +7,7 @@ import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.fear.FearLevel;
 import com.iustin.thewatcher.gamemode.GameModeOwnershipService;
 import com.iustin.thewatcher.persistence.PlayerFearData;
+import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.memory.PlayerMemoryObservation;
 import com.iustin.thewatcher.persistence.PlayerMemoryData;
 import com.iustin.thewatcher.persistence.WorldStateData;
@@ -57,6 +58,9 @@ public final class EncounterDirector {
         );
 
         if (selection.isEmpty()) {
+            if (watcher.getTarget() instanceof ServerPlayer previousTarget) {
+                restorePreviousTarget(server, previousTarget);
+            }
             if (watcher.getTarget() != null) {
                 watcher.setTarget(null);
             }
@@ -69,6 +73,10 @@ public final class EncounterDirector {
         if (!(currentTarget instanceof ServerPlayer currentPlayer)
                 || !currentPlayer.getUUID().equals(selectedId)
                 || currentPlayer.serverLevel() != level) {
+            if (currentTarget instanceof ServerPlayer previousTarget
+                    && !previousTarget.getUUID().equals(selectedId)) {
+                restorePreviousTarget(server, previousTarget);
+            }
             ServerPlayer selectedPlayer = server.getPlayerList().getPlayer(selectedId);
             if (selectedPlayer != null && selectedPlayer.serverLevel() == level) {
                 watcher.setTarget(selectedPlayer);
@@ -155,6 +163,15 @@ public final class EncounterDirector {
             ));
         }
         return candidates;
+    }
+
+    private static void restorePreviousTarget(MinecraftServer server, ServerPlayer previousTarget) {
+        UUID playerId = previousTarget.getUUID();
+        if (server.getPlayerList().getPlayer(playerId) == previousTarget) {
+            RecoveryService.restoreGameMode(previousTarget);
+        } else {
+            RecoveryService.markGameModeRestorePending(server, playerId);
+        }
     }
 
     private static boolean isEligible(ServerPlayer player) {
