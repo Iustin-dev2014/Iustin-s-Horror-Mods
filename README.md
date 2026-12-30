@@ -393,7 +393,7 @@ For permission requests, identify the exact project and files, the intended use,
 
 ## ❓ Frequently asked questions
 
-### Is the Nexus only for horror mods?
+### Is the Nexus limited to horror projects?
 
 No. Horror is one possible genre among many. The hub is intended for projects across different genres and play styles.
 
@@ -435,7 +435,7 @@ No. It is an independent creator-led project hub and is not affiliated with, end
 
 **License information:** [LICENSE](LICENSE).
 
-The animated banners and typing effects in this README are rendered by external services. Their availability, uptime, rate limits, and rendering behavior are outside this repository's control. The animations are deliberately placed alongside relevant sections as visual accents; this README does not use a separate animation gallery.
+The animated banners and typing effects in this README are rendered by external services. Their availability, uptime, rate limits, and rendering behavior are outside this repository's control. Animations are integrated into relevant sections as visual accents that support the surrounding explanations.
 
 Minecraft is a trademark of Mojang Studios. This independent repository is not an official Minecraft product.
 
