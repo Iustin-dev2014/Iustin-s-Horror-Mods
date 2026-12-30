@@ -33,4 +33,6 @@ New settings are under fear, hallucinations, and rituals in the_watcher-server.t
 
 ## Verification limits
 
-A successful automated build and unit test run do not replace manual dedicated-server and multiplayer testing. The implementation uses vanilla audio as a temporary cue and does not claim final custom sound assets.
+The Phase 3 implementation and its unit tests are committed, but the latest known successful GitHub Actions run predates this implementation. Run the The Watcher Build Hub against `feature/the-watcher` and require the complete Gradle command (`clean test check build runGameTestServer`) to pass before treating this phase as verified. A successful automated build and unit test run do not replace manual dedicated-server and multiplayer testing.
+
+The implementation uses vanilla audio as a temporary cue and does not claim final custom sound assets.
