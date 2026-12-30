@@ -210,8 +210,9 @@ public final class RecoveryService {
         if (entry == null || entry.conflict()) {
             return false;
         }
-        journal.markGameModePending(playerId);
-        flush(server);
+        if (journal.markGameModePending(playerId)) {
+            flush(server);
+        }
         ServerPlayer player = server.getPlayerList().getPlayer(playerId);
         return player != null && restoreGameMode(player);
     }
