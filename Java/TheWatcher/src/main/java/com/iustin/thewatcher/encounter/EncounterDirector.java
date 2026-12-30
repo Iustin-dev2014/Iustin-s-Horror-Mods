@@ -38,7 +38,9 @@ public final class EncounterDirector {
         }
 
         WatcherState currentState = watcher.getCurrentState();
-        if (currentState == WatcherState.RITUAL_INTERRUPTED || currentState == WatcherState.RETREAT) {
+        if (currentState == WatcherState.RITUAL_INTERRUPTED
+                || currentState == WatcherState.RETREAT
+                || currentState == WatcherState.DISAPPEARING) {
             return;
         }
 
