@@ -32,6 +32,17 @@ class RecoveryJournalDataTest {
     }
 
     @Test
+    void marksGameModeRecoveryPendingOnlyOnce() {
+        RecoveryJournalData data = new RecoveryJournalData();
+        UUID playerId = UUID.randomUUID();
+        data.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.ADVENTURE);
+
+        assertTrue(data.markGameModePending(playerId));
+        assertFalse(data.markGameModePending(playerId));
+        assertTrue(data.getGameModeEntry(playerId).orElseThrow().recoveryPending());
+    }
+
+    @Test
     void doesNotAutomaticallyRequeueKnownConflicts() {
         RecoveryJournalData data = new RecoveryJournalData();
         UUID playerId = UUID.randomUUID();
