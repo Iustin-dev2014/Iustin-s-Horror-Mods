@@ -134,7 +134,7 @@ public final class RitualService {
         double activationRadiusSquared = RitualDefinition.ECHO_BANISHMENT.activationRadius()
                 * (double) RitualDefinition.ECHO_BANISHMENT.activationRadius();
         if (watcher == null
-                || watcher.serverLevel() != ritualLevel
+                || watcher.level() != ritualLevel
                 || watcher.distanceToSqr(Vec3.atCenterOf(session.altar())) > activationRadiusSquared) {
             player.displayClientMessage(Component.literal("The ritual is suspended: the Watcher has withdrawn beyond the altar's reach."), true);
             return;
