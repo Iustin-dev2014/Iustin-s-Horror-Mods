@@ -49,7 +49,7 @@ The approved feature set is delivered in independently testable vertical slices.
 - Source implementation committed on feature/the-watcher.
 - Fear progression is server-authoritative and per-player; offline Fear is frozen and the decay deadline is reset on login.
 - Hallucination packets are targeted to one player; client presentation is isolated from server gameplay state.
-- Echo Banishment binds to the canonical Watcher UUID, persists progress/deadlines, pauses if the entity withdraws or unloads, and rejects the banished UUID during the temporary banishment window.
+- Echo Banishment binds to the canonical Watcher UUID, persists progress/deadlines, pauses if the entity withdraws or unloads, and rejects all Watcher entity joins during the temporary world-wide banishment window.
 - Automated Gradle build, unit tests, and dedicated-server smoke tests have not yet been run for this snapshot. Phase 3 remains unchecked until those validations pass.
 - Audio currently reuses a vanilla ambient sound; original audio assets and full entity animation/model work are not claimed as complete.
 
@@ -71,7 +71,7 @@ The approved feature set is delivered in independently testable vertical slices.
 
 ## Latest verified implementation snapshot
 - Branch: feature/the-watcher
-- Current source snapshot: 812457b64e839f16821b9083de86ada6c71025d1
+- Current source snapshot: 854e8112fc881084c01dc2dbe3fbd4247760eabe
 - Phase 1 and 2 were previously validated by the earlier CI baseline. That result does not validate the current Phase 3 commit.
 - No GitHub Actions run is associated with the current Phase 3 commit. Do not treat source publication as a successful build.
 - This roadmap distinguishes automated validation from manual dedicated-server and multiplayer smoke testing.
