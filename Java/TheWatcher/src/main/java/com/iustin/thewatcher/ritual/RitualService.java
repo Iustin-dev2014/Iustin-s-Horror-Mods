@@ -130,17 +130,25 @@ public final class RitualService {
             return;
         }
 
+        long gameTime = server.overworld().getGameTime();
         WatcherEntity watcher = findWatcher(server, session.watcherId());
         double activationRadiusSquared = RitualDefinition.ECHO_BANISHMENT.activationRadius()
                 * (double) RitualDefinition.ECHO_BANISHMENT.activationRadius();
         if (watcher == null
                 || watcher.level() != ritualLevel
                 || watcher.distanceToSqr(Vec3.atCenterOf(session.altar())) > activationRadiusSquared) {
-            player.displayClientMessage(Component.literal("The ritual is suspended: the Watcher has withdrawn beyond the altar's reach."), true);
+            if (gameTime >= session.nextInterruptionGameTime()) {
+                data.updateProgress(
+                        session.progress(),
+                        gameTime + RitualDefinition.ECHO_BANISHMENT.interruptionCooldownTicks()
+                );
+                player.displayClientMessage(
+                        Component.literal("The ritual is suspended: the Watcher has withdrawn beyond the altar's reach."),
+                        true
+                );
+            }
             return;
         }
-
-        long gameTime = server.overworld().getGameTime();
         int requiredTicks = WatcherConfig.SERVER.ritualRequiredTicks.get();
         int progress = session.progress();
         int interruptionPenalty = WatcherConfig.SERVER.ritualInterruptionPenaltyPercent.get();
