@@ -62,11 +62,10 @@ public final class WorldManipulationService {
                 gameTime + WatcherConfig.SERVER.worldManipulationIntervalTicks.get()
         );
 
-        int maximumFear = WatcherConfig.SERVER.maximumFear.get();
         int fear = FearService.getFear(level.getServer(), target.getUUID()).value();
         int chance = WatcherConfig.SERVER.worldManipulationChancePercent.get();
         if (!WorldManipulationPolicy.shouldAttempt(
-                true,
+                WatcherConfig.SERVER.worldManipulationEnabled.get(),
                 fear,
                 WatcherConfig.SERVER.worldManipulationMinimumFear.get(),
                 target.getRandom().nextInt(100),
