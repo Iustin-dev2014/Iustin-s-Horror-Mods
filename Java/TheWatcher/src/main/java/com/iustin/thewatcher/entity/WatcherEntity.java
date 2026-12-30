@@ -5,9 +5,13 @@ import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.encounter.EncounterDirector;
+import com.iustin.thewatcher.gamemode.GameModeOwnershipService;
+import com.iustin.thewatcher.manipulation.WorldManipulationService;
+import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -61,6 +65,8 @@ public final class WatcherEntity extends Monster {
             }
             EncounterDirector.tick(this);
             aiController.tick(this);
+            WorldManipulationService.tick(this);
+            GameModeOwnershipService.tick(this);
         }
     }
 
@@ -130,6 +136,17 @@ public final class WatcherEntity extends Monster {
 
     @Override
     public void remove(Entity.RemovalReason reason) {
+        if (reason.shouldDestroy() && level() instanceof ServerLevel serverLevel) {
+            try {
+                RecoveryService.recover(serverLevel.getServer());
+            } catch (RuntimeException exception) {
+                LOGGER.error(
+                        "Failed to restore Watcher-owned gameplay mutations after entity removal {}.",
+                        getUUID(),
+                        exception
+                );
+            }
+        }
         super.remove(reason);
         if (reason.shouldDestroy()) {
             try {
