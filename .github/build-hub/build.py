@@ -28,29 +28,34 @@ def run(command,cwd,timeout,env=None):
     if timed_out.is_set(): raise TimeoutError("Build timeout reached.")
     if code: raise RuntimeError(f"Command exited with status {code}.")
 def build_monster(timeout):
-    emit("Validare generatorul istoric Monster Villager.")
-    if not ARCHIVE.is_file(): raise RuntimeError("Generatorul istoric nu este disponibil.")
-    try:
-        import yaml
-    except ImportError as exc: raise RuntimeError("PyYAML nu este instalat.") from exc
-    doc=yaml.safe_load(ARCHIVE.read_text("utf-8"))
-    steps=doc["jobs"]["build"]["steps"]
-    runs=[(step.get("name","Legacy generator step"),step["run"]) for step in steps if isinstance(step,dict) and "run" in step]
-    if not runs: raise RuntimeError("Nu s-au găsit pași de generare în arhiva originală.")
+    folder=ROOT/"Java/MonsterVillager"
+    if not (folder/"build.gradle").is_file(): raise RuntimeError("Java/MonsterVillager/build.gradle lipsește.")
     env=os.environ.copy()
     java=env.get("JAVA_HOME_17_X64")
     if java:
         env["JAVA_HOME"]=java
         env["PATH"]=str(Path(java)/"bin")+os.pathsep+env.get("PATH","")
-    for name,script in runs:
-        emit("=== "+name+" ===")
-        run(["bash","-e","-o","pipefail","-c",script],ROOT,timeout,env=env)
-    jars=list((ROOT/"Java/MonsterVillager/build/libs").glob("*.jar"))
+    emit("Generare texturi Monster Villager.")
+    run(["python3","tools/generate_textures.py"],folder,timeout,env=env)
+    requirements=folder/"tools/requirements.txt"
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        emit("Instalare Pillow pentru artwork-ul Field Manual.")
+        run(["python3","-m","pip","install","--disable-pip-version-check","-r",str(requirements)],ROOT,timeout,env=env)
+    emit("Generare Field Manual și resurse grafice.")
+    run(["python3","tools/generate_field_manual.py"],folder,timeout,env=env)
+    gradle=shutil.which("gradle")
+    if not gradle: raise RuntimeError("Gradle 8.8 nu este instalat.")
+    emit("Compilare directă din Java/MonsterVillager.")
+    run([gradle,"--no-daemon","clean","build","--stacktrace"],folder,timeout,env=env)
+    jars=list((folder/"build/libs").glob("*.jar"))
     if not jars: raise RuntimeError("Gradle nu a produs niciun JAR.")
     OUT.mkdir(exist_ok=True)
     target=OUT/("MonsterVillager-"+time.strftime("%Y%m%d-%H%M%S")+".jar")
     shutil.copy2(max(jars,key=lambda p:p.stat().st_mtime),target)
     emit("Artifact: "+str(target.relative_to(ROOT)))
+
 def build_watcher(timeout):
     folder=ROOT/"Java/TheWatcher"
     if not (folder/"build.gradle").is_file(): raise RuntimeError("The Watcher nu are build.gradle.")
