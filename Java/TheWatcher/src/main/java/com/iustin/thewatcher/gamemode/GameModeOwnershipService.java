@@ -20,6 +20,7 @@ import net.minecraft.world.level.GameType;
 public final class GameModeOwnershipService {
     private static final String NEXT_EVALUATION_KEY = "the_watcher_next_gamemode_evaluation";
     private static final String NEXT_RECONCILIATION_KEY = "the_watcher_next_gamemode_reconciliation";
+    private static final String RECONCILIATION_CURSOR_KEY = "the_watcher_gamemode_reconciliation_cursor";
     private static final int RECONCILIATION_INTERVAL_TICKS = 20;
     private static final int MAX_RECONCILIATIONS_PER_TICK = 64;
     private static final String EXPIRES_AT_KEY = "the_watcher_gamemode_expires_at";
@@ -52,7 +53,7 @@ public final class GameModeOwnershipService {
         );
 
         ServerPlayer target = watcher.getTarget() instanceof ServerPlayer player ? player : null;
-        if (restoreInactiveOwnerships(server, target, gameTime)) {
+        if (restoreInactiveOwnerships(watcher, server, target, gameTime)) {
             return;
         }
         if (target == null) {
@@ -138,16 +139,25 @@ public final class GameModeOwnershipService {
     }
 
     private static boolean restoreInactiveOwnerships(
+            WatcherEntity watcher,
             MinecraftServer server,
             ServerPlayer currentTarget,
             long gameTime
     ) {
+        List<RecoveryJournalData.GameModeEntry> entries = RecoveryJournalData.get(server).gameModeEntries();
+        if (entries.isEmpty()) {
+            watcher.getPersistentData().putInt(RECONCILIATION_CURSOR_KEY, 0);
+            return false;
+        }
+
+        int cursor = watcher.getPersistentData().getInt(RECONCILIATION_CURSOR_KEY);
+        if (cursor < 0 || cursor >= entries.size()) {
+            cursor = 0;
+        }
+        int inspectedEntries = Math.min(MAX_RECONCILIATIONS_PER_TICK, entries.size());
         boolean restoredCurrentTarget = false;
-        int inspectedEntries = 0;
-        for (RecoveryJournalData.GameModeEntry entry : RecoveryJournalData.get(server).gameModeEntries()) {
-            if (inspectedEntries++ >= MAX_RECONCILIATIONS_PER_TICK) {
-                break;
-            }
+        for (int index = 0; index < inspectedEntries; index++) {
+            RecoveryJournalData.GameModeEntry entry = entries.get((cursor + index) % entries.size());
             if (entry.conflict()) {
                 continue;
             }
@@ -164,6 +174,10 @@ public final class GameModeOwnershipService {
                 restoredCurrentTarget |= isCurrentTarget;
             }
         }
+        watcher.getPersistentData().putInt(
+                RECONCILIATION_CURSOR_KEY,
+                (cursor + inspectedEntries) % entries.size()
+        );
         return restoredCurrentTarget;
     }
 
