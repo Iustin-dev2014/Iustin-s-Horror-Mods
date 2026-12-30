@@ -70,7 +70,7 @@ def scan_projects() -> list[dict]:
         for folder in sorted(java_root.iterdir()):
             if not folder.is_dir() or folder.name.startswith("Example"): continue
             if folder.name == "MonsterVillager":
-                found.append({"id":"monster-villager","name":"Monster Villager","path":"Java/MonsterVillager","platform":"java","versions":["1.20.1"],"loaders":["Forge"],"loaderVersions":{"Forge":["47.4.0"]},"java":"17","gradle":"8.8","kind":"legacy-generator"})
+                found.append({"id":"monster-villager","name":"Monster Villager","path":"Java/MonsterVillager","platform":"java","versions":["1.20.1"],"loaders":["Forge"],"loaderVersions":{"Forge":["47.4.0"]},"java":"17","gradle":"8.8","kind":"gradle"})
             elif folder.name == "TheWatcher" and (folder / "build.gradle").exists():
                 found.append({"id":"the-watcher","name":"The Watcher","path":"Java/TheWatcher","platform":"java","versions":["1.20.1"],"loaders":["Forge"],"loaderVersions":{"Forge":["47.4.0"]},"java":"17","gradle":"8.8","kind":"gradle"})
             elif (folder / "build.gradle").exists() or (folder / "build.gradle.kts").exists() or (folder / "gradlew").exists():
