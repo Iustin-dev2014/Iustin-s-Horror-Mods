@@ -89,14 +89,15 @@ public final class RecoveryService {
                         "Block-entity mutations are not supported by the state-only recovery journal."
                 );
             }
+            if (original.equals(request.appliedState())) {
+                continue;
+            }
             if (!WorldManipulationPolicy.isAllowedTransition(original, request.appliedState())) {
                 throw new IllegalArgumentException(
                         "World manipulation is restricted to toggling unpowered trapdoors and fence gates."
                 );
             }
-            if (!original.equals(request.appliedState())) {
-                prepared.add(new PreparedBlockMutation(UUID.randomUUID(), position, original, request.appliedState()));
-            }
+            prepared.add(new PreparedBlockMutation(UUID.randomUUID(), position, original, request.appliedState()));
         }
         if (prepared.isEmpty()) {
             return 0;
