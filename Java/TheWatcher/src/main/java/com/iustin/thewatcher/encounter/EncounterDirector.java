@@ -74,7 +74,8 @@ public final class EncounterDirector {
                 || !currentPlayer.getUUID().equals(selectedId)
                 || currentPlayer.serverLevel() != level) {
             if (currentTarget instanceof ServerPlayer previousTarget
-                    && !previousTarget.getUUID().equals(selectedId)) {
+                    && (!previousTarget.getUUID().equals(selectedId)
+                    || previousTarget.serverLevel() != level)) {
                 restorePreviousTarget(server, previousTarget);
             }
             ServerPlayer selectedPlayer = server.getPlayerList().getPlayer(selectedId);
