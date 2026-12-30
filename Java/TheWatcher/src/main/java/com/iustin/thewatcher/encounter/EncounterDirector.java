@@ -5,6 +5,7 @@ import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.fear.FearLevel;
+import com.iustin.thewatcher.gamemode.GameModeOwnershipService;
 import com.iustin.thewatcher.persistence.PlayerFearData;
 import com.iustin.thewatcher.memory.PlayerMemoryObservation;
 import com.iustin.thewatcher.persistence.PlayerMemoryData;
@@ -157,10 +158,10 @@ public final class EncounterDirector {
     }
 
     private static boolean isEligible(ServerPlayer player) {
-        if (!player.isAlive() || player.isSpectator()) {
+        if (!player.isAlive()) {
             return false;
         }
         GameType gameMode = player.gameMode.getGameModeForPlayer();
-        return gameMode != GameType.SPECTATOR;
+        return gameMode != GameType.SPECTATOR || GameModeOwnershipService.ownsCurrentMode(player);
     }
 }
