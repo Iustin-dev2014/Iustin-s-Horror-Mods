@@ -165,6 +165,14 @@ public final class RecoveryJournalData extends SavedData {
         }
     }
 
+    public void markGameModePending(UUID playerId) {
+        GameModeEntry entry = gameModeEntries.get(Objects.requireNonNull(playerId, "playerId"));
+        if (entry != null && !entry.conflict() && !entry.recoveryPending()) {
+            gameModeEntries.put(playerId, entry.withRecoveryPending(true));
+            setDirty();
+        }
+    }
+
     public List<GameModeEntry> gameModeEntries() {
         return List.copyOf(gameModeEntries.values());
     }
