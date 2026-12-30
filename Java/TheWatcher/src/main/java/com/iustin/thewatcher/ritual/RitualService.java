@@ -4,6 +4,7 @@ import com.iustin.thewatcher.TheWatcher;
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.persistence.RitualWorldData;
+import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.iustin.thewatcher.persistence.WorldStateData;
 import java.util.List;
 import java.util.Objects;
@@ -72,8 +73,11 @@ public final class RitualService {
         }
 
         WatcherEntity watcher = findWatcher(level, altar, RitualDefinition.ECHO_BANISHMENT.activationRadius());
-        if (watcher == null) {
-            player.displayClientMessage(Component.literal("The altar responds to no presence. The Watcher must be nearby."), true);
+        if (watcher == null
+                || !WatcherCoordinator.getActiveWatcherId(server)
+                        .filter(watcher.getUUID()::equals)
+                        .isPresent()) {
+            player.displayClientMessage(Component.literal("The altar responds to no canonical Watcher presence."), true);
             return;
         }
 
@@ -119,16 +123,29 @@ public final class RitualService {
             cancelFor(player, "The Echo Banishment altar was disrupted.");
             return;
         }
+        if (!WatcherCoordinator.getActiveWatcherId(server)
+                .filter(session.watcherId()::equals)
+                .isPresent()) {
+            cancelFor(player, "The Watcher is no longer bound to this ritual.");
+            return;
+        }
+
+        WatcherEntity watcher = findWatcher(server, session.watcherId());
+        double activationRadiusSquared = RitualDefinition.ECHO_BANISHMENT.activationRadius()
+                * (double) RitualDefinition.ECHO_BANISHMENT.activationRadius();
+        if (watcher == null
+                || watcher.serverLevel() != ritualLevel
+                || watcher.distanceToSqr(Vec3.atCenterOf(session.altar())) > activationRadiusSquared) {
+            player.displayClientMessage(Component.literal("The ritual is suspended: the Watcher has withdrawn beyond the altar's reach."), true);
+            return;
+        }
 
         long gameTime = server.overworld().getGameTime();
         int requiredTicks = WatcherConfig.SERVER.ritualRequiredTicks.get();
         int progress = session.progress();
         int interruptionPenalty = WatcherConfig.SERVER.ritualInterruptionPenaltyPercent.get();
         int interruptionRadius = WatcherConfig.SERVER.ritualInterruptionRadius.get();
-        WatcherEntity watcher = findWatcher(server, session.watcherId());
-        boolean canInterrupt = watcher != null
-                && watcher.serverLevel() == ritualLevel
-                && watcher.distanceToSqr(Vec3.atCenterOf(session.altar()))
+        boolean canInterrupt = watcher.distanceToSqr(Vec3.atCenterOf(session.altar()))
                 <= interruptionRadius * (double) interruptionRadius
                 && watcher.hasLineOfSight(player);
 

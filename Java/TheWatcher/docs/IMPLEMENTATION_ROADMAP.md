@@ -45,6 +45,14 @@ The approved feature set is delivered in independently testable vertical slices.
 - [ ] Audio/camera effects.
 - [ ] Ritual definitions, interruption, banishment, and defeat.
 
+### Phase 3 implementation snapshot — pending verification
+- Source implementation committed on feature/the-watcher.
+- Fear progression is server-authoritative and per-player; offline Fear is frozen and the decay deadline is reset on login.
+- Hallucination packets are targeted to one player; client presentation is isolated from server gameplay state.
+- Echo Banishment binds to the canonical Watcher UUID, persists progress/deadlines, pauses if the entity withdraws or unloads, and rejects the banished UUID during the temporary banishment window.
+- Automated Gradle build, unit tests, and dedicated-server smoke tests have not yet been run for this snapshot. Phase 3 remains unchecked until those validations pass.
+- Audio currently reuses a vanilla ambient sound; original audio assets and full entity animation/model work are not claimed as complete.
+
 ## Phase 4 — World and GameMode ownership
 - [ ] Gameplay integration of world mutation rules and selective Undo.
 - [ ] Safe restoration UX and crash-recovery conflict resolution UI.
@@ -62,10 +70,8 @@ The approved feature set is delivered in independently testable vertical slices.
 - [ ] Documentation, CI artifact, release candidate, PR review.
 
 ## Latest verified implementation snapshot
-- Branch: `feature/the-watcher`
-- Code commit: `be09fab0ce9892a0a0607bc581b6c9806e52c86a`
-- CI: [The Watcher build, unit tests, static analysis, artifact build, and dedicated GameTest server](https://github.com/Iustin-dev2014/Iustin-s-Horror-Mods/actions/runs/52608788959) — **success**.
-- The dedicated GameTest server validates safe block restoration and preservation of externally modified blocks. Unit tests cover GameMode recovery decisions and OP4 permission policy.
-- This is automated dedicated GameTest validation, not a manual multiplayer/live-server smoke test.
-
-Phases 1 and 2 are complete. Later phases remain explicitly unchecked and are not represented as implemented.
+- Branch: feature/the-watcher
+- Current source commit: 35504424fd5fe369ea0fbf31e8d53bc775c3ff97
+- Phase 1 and 2 were previously validated by the earlier CI baseline. That result does not validate the current Phase 3 commit.
+- No GitHub Actions run is associated with the current Phase 3 commit. Do not treat source publication as a successful build.
+- This roadmap distinguishes automated validation from manual dedicated-server and multiplayer smoke testing.
