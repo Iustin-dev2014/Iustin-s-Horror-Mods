@@ -180,13 +180,13 @@ public final class RecoveryJournalData extends SavedData {
     public void markAllPending() {
         boolean changed = false;
         for (Map.Entry<UUID, GameModeEntry> entry : gameModeEntries.entrySet()) {
-            if (!entry.getValue().recoveryPending()) {
+            if (!entry.getValue().conflict() && !entry.getValue().recoveryPending()) {
                 entry.setValue(entry.getValue().withRecoveryPending(true));
                 changed = true;
             }
         }
         for (Map.Entry<UUID, BlockMutationEntry> entry : blockEntries.entrySet()) {
-            if (!entry.getValue().recoveryPending()) {
+            if (!entry.getValue().conflict() && !entry.getValue().recoveryPending()) {
                 entry.setValue(entry.getValue().withRecoveryPending(true));
                 changed = true;
             }
