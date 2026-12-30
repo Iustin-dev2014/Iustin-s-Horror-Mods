@@ -1,6 +1,7 @@
 package com.iustin.thewatcher.persistence;
 
 import com.iustin.thewatcher.config.WatcherConfig;
+import com.iustin.thewatcher.manipulation.WorldManipulationPolicy;
 import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
@@ -86,6 +87,11 @@ public final class RecoveryService {
                     || level.getBlockEntity(position) != null) {
                 throw new IllegalArgumentException(
                         "Block-entity mutations are not supported by the state-only recovery journal."
+                );
+            }
+            if (!WorldManipulationPolicy.isAllowedTransition(original, request.appliedState())) {
+                throw new IllegalArgumentException(
+                        "World manipulation is restricted to toggling unpowered trapdoors and fence gates."
                 );
             }
             if (!original.equals(request.appliedState())) {
