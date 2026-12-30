@@ -2,6 +2,7 @@ package com.iustin.thewatcher.encounter;
 
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.admin.AdminPermissionPolicy;
+import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.entity.WatcherEntity;
 import com.iustin.thewatcher.fear.FearLevel;
 import com.iustin.thewatcher.persistence.PlayerFearData;
@@ -31,6 +32,11 @@ public final class EncounterDirector {
         if (!WatcherConfig.SERVER.enabled.get()
                 || !(watcher.level() instanceof ServerLevel level)
                 || watcher.isRemoved()) {
+            return;
+        }
+
+        WatcherState currentState = watcher.getCurrentState();
+        if (currentState == WatcherState.RITUAL_INTERRUPTED || currentState == WatcherState.RETREAT) {
             return;
         }
 
