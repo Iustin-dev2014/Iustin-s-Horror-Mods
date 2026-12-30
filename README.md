@@ -192,9 +192,10 @@ Current project workspaces on the `main` branch include:
 
 | Project | Edition / platform | Current role |
 |---|---|---|
-| [Monster Villager](MonsterVillager/) | Java Edition · Forge 1.20.1 | Existing standalone mod project |
+| [Monster Villager](Java/MonsterVillager/) | Java Edition · Forge 1.20.1 | Standalone mod project on `main` |
+| [The Watcher](Java/TheWatcher/) | Java Edition · Forge 1.20.1 | Active development on `feature/the-watcher` |
 
-This list reflects the project workspace currently present on `main`. It is not a promise that every concept or planned project is already available as a public release. Check each project's own documentation and release notes.
+This is a cross-branch catalogue. Monster Villager is on `main`; The Watcher is maintained on `feature/the-watcher`. A catalogue entry does not imply availability on every branch or a public release. Check the selected branch, project documentation, and release notes.
 
 ### Recommended project boundaries
 
@@ -208,17 +209,19 @@ As the catalogue grows, project directories should follow a clear naming convent
 │   ├── workflows/
 │   └── scripts/
 ├── Java/
-│   ├── ExampleForgeMod/
-│   ├── ExampleFabricMod/
-│   └── ExampleServerPlugin/
+│   ├── MonsterVillager/          # main + migration branch
+│   ├── TheWatcher/               # feature/the-watcher
+│   ├── ExampleForgeMod/          # starter template
+│   ├── ExampleFabricMod/         # starter template
+│   └── ExampleServerPlugin/      # starter template
 ├── Bedrock/
-│   ├── ExampleBehaviorPack/
-│   ├── ExampleResourcePack/
-│   └── ExampleAddon/
+│   ├── ExampleBehaviorPack/      # starter template
+│   ├── ExampleResourcePack/      # starter template
+│   └── ExampleAddon/             # starter template
 └── SharedTools/
 ~~~
 
-This is an illustrative future organization, not a description of directories that already exist. Existing project paths are preserved unless a dedicated migration is planned and validated. Repository-level automation should target explicit project paths rather than assuming that every folder is the same kind of project.
+This is the adopted repository layout. Starter directories contain explanatory READMEs only and are not completed projects. Java project paths are migrated under `Java/`; branch-specific availability is stated above. Automation must target explicit project paths.
 
 ### What belongs in an individual project?
 
@@ -607,3 +610,114 @@ Minecraft is a trademark of Mojang Studios. This independent repository is not a
 **Iustin's Minecraft Nexus — One hub. Countless worlds. Unlimited creativity.**
 
 </div>
+
+
+## 🧭 Nexus development charter
+
+The Nexus is a place where useful ideas can be proposed, challenged, refined, and turned into maintainable Minecraft projects. The following charter explains how the ecosystem can grow while keeping expectations clear.
+
+### An open door for ideas
+- New proposals are welcome even when early, unusual, experimental, or incomplete.
+- A proposal may describe a player experience rather than prescribe implementation details.
+- Suggestions can introduce genres, mechanics, tools, platforms, workflows, or standalone projects.
+- Small quality-of-life improvements are as welcome as large gameplay systems.
+- Ideas that combine projects should explain why integration is better than independence.
+- Proposals may recommend simplifying or removing an existing feature.
+- Alternative designs are welcome when they solve the same problem more safely or elegantly.
+- Feedback should address behavior, user experience, maintainability, and trade-offs.
+- No idea is accepted automatically; each is reviewed for scope and feasibility.
+- A declined proposal can still reveal constraints or inspire a better direction.
+
+### How to propose a feature
+- Describe the intended player-facing result in plain language.
+- Identify the Minecraft edition and target platform.
+- State the target game version or supported version range.
+- Explain whether the feature is client-side, server-side, or shared.
+- Describe expected single-player and multiplayer behavior.
+- Identify configuration options players or server owners may need.
+- Mention dependencies, external APIs, assets, and permissions.
+- Explain behavior after restart, world reload, disconnect, or dimension change.
+- Consider missing or disabled dependencies and graceful failure.
+- Include logs, screenshots, clips, or reproduction steps when available.
+- Separate essential requirements from optional enhancements.
+- Suggest acceptance criteria that can be tested objectively.
+
+### Design review principles
+- Preserve the gameplay intention while questioning unnecessary complexity.
+- Prefer the smallest design that satisfies the real requirements.
+- Keep intrusive mechanics configurable when they materially affect play.
+- Avoid hard dependencies when a stable integration boundary is sufficient.
+- Keep authoritative multiplayer state on the server.
+- Keep client rendering and input out of dedicated-server execution paths.
+- Make persistent-data migrations explicit and recoverable.
+- Treat world modifications as operations that may require rollback or conflict handling.
+- Bound scheduled work, caches, histories, and per-player data.
+- Consider accessibility and performance early.
+- Document trade-offs rather than claiming every decision is universally optimal.
+- Revisit designs when APIs or project requirements change.
+
+### Possible future project families
+- Exploration projects for structures, secrets, dimensions, and environmental storytelling.
+- Creature projects with distinct behavior, animation, and interaction systems.
+- Adventure projects built around objectives, puzzles, and progression.
+- Technology projects involving machines, automation, logistics, and processing.
+- Magic projects with abilities, rituals, progression, and configurable balance.
+- Combat projects with equipment, bosses, tactics, and encounter design.
+- Utility projects for administration, diagnostics, configuration, and world management.
+- Creator tools that validate assets, generate metadata, or simplify workflows.
+- Bedrock packs combining coherent behavior, resource presentation, and manifests.
+- Shared libraries only when multiple projects benefit from a stable common abstraction.
+
+These categories are opportunities, not a promise that every idea will become a project. New categories can be introduced whenever a proposal has a clear purpose.
+
+### Collaboration and communication
+- Issue reports should include project name, version, platform, and environment details.
+- Bug reports should separate expected behavior from actual behavior.
+- Crash reports should include relevant log sections and reproduction steps.
+- Feature requests should explain the problem, not only name an implementation.
+- Compatibility reports should identify exact versions and tested combinations.
+- Pull requests should remain focused and explain their scope.
+- Large architectural or persistence changes should be discussed before implementation.
+- Documentation corrections are valuable contributions in their own right.
+- Visual and audio contributions must include ownership and licensing information.
+- Contributions must not include material the contributor has no right to submit.
+- Review feedback should be actionable, respectful, and technically specific.
+- Contributions may be revised, split, deferred, or declined to protect quality.
+
+### Release and maintenance commitments
+- Every public release should identify its project and exact version.
+- Releases should state Minecraft edition and tested game version.
+- Loader, engine, runtime, and dependency requirements must be visible.
+- Build verification must be distinguished from in-game validation.
+- Known issues should be recorded rather than hidden.
+- Breaking changes should be called out in release notes.
+- Configuration changes should document defaults and migration behavior.
+- Data format changes should include a safe upgrade path where practical.
+- Archived projects should explain their final supported environment.
+- Experimental branches must not be mistaken for stable releases.
+- Artifacts should be traceable to their source revision.
+- Security fixes should be documented responsibly.
+
+### A practical quality checklist
+- Does the feature solve a clearly stated problem?
+- Is its owner and lifecycle unambiguous?
+- Can it run safely on a dedicated server?
+- Are permissions and network inputs validated?
+- Are world and player operations performed on the correct thread?
+- Is repeated work bounded and scheduled appropriately?
+- Can persistent state survive save, reload, and restart?
+- Is cleanup performed when players, entities, or worlds leave scope?
+- Are failure and recovery paths explicit?
+- Are configuration values validated and documented?
+- Are dependencies and compatibility boundaries declared?
+- Are tests aligned with the feature's actual risk?
+- Can maintainers understand the code without undocumented assumptions?
+- Can users disable the feature without damaging unrelated state?
+- Does the README accurately describe what has shipped?
+
+### Long-term direction
+The Nexus can grow into a catalogue of independent projects, a home for reusable creator utilities, and a place to explore cross-edition ideas. Growth should remain deliberate: project count matters less than useful releases, reliable maintenance, and clear expectations.
+
+Future infrastructure may include project templates, compatibility matrices, shared validation tools, curated demonstrations, translation workflows, asset pipelines, and release dashboards. Such systems should be introduced when they reduce real maintenance costs rather than merely adding complexity.
+
+The creator welcomes practical alternatives, ambitious concepts, technical criticism, and completely new directions. If a better solution exists, it should be considered on its merits. The goal is not to defend an initial idea at all costs; it is to build projects that are enjoyable to use and responsible to maintain.
