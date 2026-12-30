@@ -29,6 +29,7 @@ import org.slf4j.Logger;
 public final class WatcherEntity extends Monster {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String NEXT_ENCOUNTER_EVALUATION_KEY = "next_encounter_evaluation";
+    private static final String DISAPPEARANCE_RESTORED_KEY = "the_watcher_disappearance_restored";
     private final WatcherAiController aiController = new WatcherAiController();
     private long nextEncounterEvaluationGameTime;
 
@@ -65,6 +66,19 @@ public final class WatcherEntity extends Monster {
             }
             EncounterDirector.tick(this);
             aiController.tick(this);
+            if (getCurrentState() == WatcherState.DISAPPEARING) {
+                if (!getPersistentData().getBoolean(DISAPPEARANCE_RESTORED_KEY)
+                        && level() instanceof ServerLevel serverLevel) {
+                    try {
+                        RecoveryService.recover(serverLevel.getServer());
+                        getPersistentData().putBoolean(DISAPPEARANCE_RESTORED_KEY, true);
+                    } catch (RuntimeException exception) {
+                        LOGGER.error("Failed to restore owned mutations during Watcher disappearance.", exception);
+                    }
+                }
+            } else {
+                getPersistentData().remove(DISAPPEARANCE_RESTORED_KEY);
+            }
             WorldManipulationService.tick(this);
             GameModeOwnershipService.tick(this);
         }
