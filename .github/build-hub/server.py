@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Authenticated, single-runner Minecraft Build Hub. No arbitrary command or path execution."""
+from __future__ import annotations
+import base64, hashlib, hmac, http.cookies, json, os, secrets, socket, struct, subprocess, threading, time, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STATIC = Path(__file__).resolve().parent / "static"
+PORT = int(os.environ.get("PORT", "8787"))
+PASSWORD = os.environ.get("NEXUS_DASHBOARD_PASSWORD", "")
+SESSION_SECONDS = max(60, int(os.environ.get("SESSION_MINUTES", "60")) * 60)
+MAX_BUILD_SECONDS = min(300 * 60, SESSION_SECONDS)
+COOKIE = "nexus_session"
+sessions: dict[str, dict] = {}
+attempts: dict[str, list[float]] = {}
+clients: set[socket.socket] = set()
+clients_lock = threading.Lock()
+state_lock = threading.Lock()
+build_state = {"status": "idle", "project": None, "started": None, "finished": None, "progress": 0, "phase": "Ready", "log": [], "artifact": None, "error": None}
+build_thread: threading.Thread | None = None
+
+def now() -> int: return int(time.time())
+def password_hash(value: str) -> bytes:
+    return hashlib.scrypt(value.encode("utf-8"), salt=b"iustins-minecraft-nexus-build-hub-v1", n=2**14, r=8, p=1, dklen=32)
+EXPECTED_PASSWORD = password_hash(PASSWORD) if PASSWORD else b""
+
+def json_bytes(value) -> bytes:
+    return json.dumps(value, ensure_ascii=False).encode("utf-8")
+
+def ws_frame(payload: bytes) -> bytes:
+    n = len(payload)
+    if n < 126: return bytes([0x81, n]) + payload
+    if n < 65536: return bytes([0x81, 126]) + struct.pack("!H", n) + payload
+    return bytes([0x81, 127]) + struct.pack("!Q", n) + payload
+
+def broadcast(event: dict) -> None:
+    data = ws_frame(json_bytes(event))
+    dead = []
+    with clients_lock:
+        for client in tuple(clients):
+            try: client.sendall(data)
+            except OSError: dead.append(client)
+        for client in dead: clients.discard(client)
+    if dead:
+        for client in dead:
+            try: client.close()
+            except OSError: pass
+
+def log(message: str, level="info") -> None:
+    line = {"time": time.strftime("%H:%M:%S"), "level": level, "message": str(message)[:4000]}
+    with state_lock:
+        build_state["log"].append(line)
+        build_state["log"] = build_state["log"][-1200:]
+    broadcast({"type": "log", "line": line})
+
+def update(**values) -> None:
+    with state_lock: build_state.update(values)
+    broadcast({"type": "state", "state": public_state()})
+
+def public_state() -> dict:
+    with state_lock:
+        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:])}
+
+def scan_projects() -> list[dict]:
+    found = []
+    java_root = ROOT / "Java"
+    if java_root.exists():
+        for folder in sorted(java_root.iterdir()):
+            if not folder.is_dir() or folder.name.startswith("Example"): continue
+            if folder.name == "MonsterVillager":
+                found.append({"id":"monster-villager","name":"Monster Villager","path":"Java/MonsterVillager","platform":"java","versions":["1.20.1"],"loaders":["Forge"],"loaderVersions":{"Forge":["47.4.0"]},"java":"17","gradle":"8.8","kind":"legacy-generator"})
+            elif folder.name == "TheWatcher" and (folder / "build.gradle").exists():
+                found.append({"id":"the-watcher","name":"The Watcher","path":"Java/TheWatcher","platform":"java","versions":["1.20.1"],"loaders":["Forge"],"loaderVersions":{"Forge":["47.4.0"]},"java":"17","gradle":"8.8","kind":"gradle"})
+            elif (folder / "build.gradle").exists() or (folder / "build.gradle.kts").exists() or (folder / "gradlew").exists():
+                found.append({"id":"java-"+folder.name.lower().replace("_","-"),"name":folder.name,"path":str(folder.relative_to(ROOT)),"platform":"java","versions":[],"loaders":["Gradle project"],"loaderVersions":{"Gradle project":["Project-defined"]},"java":"21","gradle":"Project wrapper","kind":"gradle"})
+    bedrock_root = ROOT / "Bedrock"
+    if bedrock_root.exists():
+        for folder in sorted(bedrock_root.iterdir()):
+            manifest = folder / "manifest.json"
+            if folder.is_dir() and manifest.is_file():
+                try:
+                    data=json.loads(manifest.read_text("utf-8"))
+                    header=data["header"]; modules=data.get("modules",[])
+                    if not header.get("uuid") or not modules: continue
+                    ver=data.get("min_engine_version", [1,20,0])
+                    version=".".join(map(str,ver))
+                    found.append({"id":"bedrock-"+folder.name.lower().replace("_","-"),"name":folder.name,"path":str(folder.relative_to(ROOT)),"platform":"bedrock","versions":[version],"loaders":["Bedrock pack"],"loaderVersions":{"Bedrock pack":["manifest-defined"]},"java":"N/A","gradle":"N/A","kind":"bedrock"})
+                except (OSError,ValueError,KeyError,TypeError): continue
+    return found
+
+PROJECTS = scan_projects()
+def get_session(handler):
+    raw=handler.headers.get("Cookie","")
+    jar=http.cookies.SimpleCookie()
+    try: jar.load(raw)
+    except http.cookies.CookieError: return None
+    morsel=jar.get(COOKIE)
+    if not morsel: return None
+    item=sessions.get(morsel.value)
+    if not item or item["expires"] < now():
+        sessions.pop(morsel.value,None); return None
+    return item
+
+def cookie_header(value: str, max_age: int) -> str:
+    return f"{COOKIE}={value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age={max_age}"
+
+def run_build(project_id: str, platform: str, version: str, loader: str, loader_version: str, timeout: int):
+    global build_thread
+    project=next((p for p in PROJECTS if p["id"]==project_id),None)
+    if not project or project["platform"] != platform: raise ValueError("Proiect/platformă invalidă.")
+    if version not in project["versions"]: raise ValueError("Versiunea selectată nu este declarată de proiect.")
+    if loader not in project["loaders"] or loader_version not in project["loaderVersions"].get(loader,[]): raise ValueError("Loader sau versiune loader neacceptată.")
+    def worker():
+        started=time.monotonic()
+        update(status="running",project=project["name"],started=now(),finished=None,progress=2,phase="Validare proiect",artifact=None,error=None)
+        log(f"Build pornit: {project['name']} | {platform} {version} | {loader} {loader_version}")
+        try:
+            cmd=[os.environ.get("PYTHON","python3"),str(STATIC.parent/"build.py"),"--project",project_id,"--timeout",str(max(30,timeout))]
+            proc=subprocess.Popen(cmd,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1,start_new_session=True)
+            timed_out=threading.Event()
+            def terminate_on_timeout():
+                timed_out.set()
+                try: os.killpg(proc.pid, 9)
+                except ProcessLookupError: pass
+            watchdog=threading.Timer(max(30,timeout),terminate_on_timeout)
+            watchdog.daemon=True
+            watchdog.start()
+            try:
+                for line in iter(proc.stdout.readline,""):
+                    line=line.rstrip()
+                    if line:
+                        log(line)
+                        low=line.lower()
+                        if any(s in low for s in ("validat","validate")): update(progress=12,phase="Validare configurație")
+                        elif any(s in low for s in ("gradle","download","dependency")): update(progress=28,phase="Toolchain și dependențe")
+                        elif any(s in low for s in ("compile","compil","javac")): update(progress=62,phase="Compilare")
+                        elif any(s in low for s in ("test","gametest")): update(progress=78,phase="Teste")
+                        elif any(s in low for s in ("artifact","arhiv","zip")): update(progress=92,phase="Pregătire artifact")
+                code=proc.wait()
+            finally:
+                watchdog.cancel()
+            if timed_out.is_set(): raise TimeoutError("Build-ul a depășit limita de timp.")
+            if code != 0: raise RuntimeError(f"Procesul de build s-a încheiat cu exit code {code}.")
+            artifact=next((str(p.relative_to(ROOT)) for p in sorted((ROOT/".github/build-hub/artifacts").glob("*")) if p.is_file()),None)
+            update(status="success",progress=100,phase="Build finalizat",finished=now(),artifact=artifact)
+            log(f"Build finalizat în {int(time.monotonic()-started)} secunde.","success")
+        except Exception as exc:
+            update(status="failed",progress=100,phase="Build eșuat",finished=now(),error=str(exc))
+            log(f"EROARE: {exc}","error")
+    with state_lock:
+        if build_state["status"] in ("starting","running"): raise RuntimeError("Există deja un build în execuție.")
+        build_state.update(status="starting",project=project["name"],started=now(),finished=None,progress=1,phase="Pornire build",artifact=None,error=None)
+    build_thread=threading.Thread(target=worker,daemon=True); build_thread.start()
+
+class Handler(BaseHTTPRequestHandler):
+    server_version="NexusBuildHub/1.0"
+    protocol_version = "HTTP/1.1"
+    def log_message(self, fmt, *args): pass
+    def headers_out(self, content_type="application/json; charset=utf-8"):
+        self.send_header("Content-Type",content_type)
+        self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("Referrer-Policy","no-referrer")
+        self.send_header("X-Frame-Options","DENY")
+        self.send_header("Permissions-Policy","camera=(), microphone=(), geolocation=()")
+        self.send_header("Content-Security-Policy","default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Cache-Control","no-store")
+    def reply(self,status,payload,extra=None):
+        data=json_bytes(payload); self.send_response(status); self.headers_out()
+        if extra:
+            for k,v in extra: self.send_header(k,v)
+        self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data)
+    def body(self):
+        try:
+            n=int(self.headers.get("Content-Length","0"))
+            if n<0 or n>16384: raise ValueError()
+            return json.loads(self.rfile.read(n) or b"{}")
+        except (ValueError,json.JSONDecodeError): raise ValueError("Cerere JSON invalidă.")
+    def do_GET(self):
+        path=urllib.parse.urlparse(self.path).path
+        if path=="/ws": return self.websocket()
+        if path=="/health":
+            self.reply(200,{"ok":True,"service":"Nexus Build Hub"}); return
+        if path.startswith("/api/"):
+            session=get_session(self)
+            if not session: self.reply(401,{"error":"Autentificare necesară."}); return
+            if path=="/api/state": self.reply(200,{"csrf":session["csrf"],"projects":PROJECTS,"state":public_state(),"uptime":now()-STARTED}); return
+            if path=="/api/projects": self.reply(200,{"projects":PROJECTS}); return
+            self.reply(404,{"error":"Not found"}); return
+        if path=="/" or path=="/index.html":
+            try: data=(STATIC/"index.html").read_bytes()
+            except OSError: self.send_error(404); return
+            self.send_response(200); self.headers_out("text/html; charset=utf-8"); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data); return
+        if path in ("/app.js","/style.css"):
+            target=STATIC/path.lstrip("/")
+            try: data=target.read_bytes()
+            except OSError: self.send_error(404); return
+            ctype="text/javascript; charset=utf-8" if path.endswith(".js") else "text/css; charset=utf-8"
+            self.send_response(200); self.headers_out(ctype); self.send_header("Content-Length",str(len(data))); self.end_headers(); self.wfile.write(data); return
+        self.send_error(404)
+    def do_POST(self):
+        path=urllib.parse.urlparse(self.path).path
+        try: data=self.body()
+        except ValueError as exc: self.reply(400,{"error":str(exc)}); return
+        if path=="/api/login":
+            ip=self.client_address[0]; history=[t for t in attempts.get(ip,[]) if t>time.time()-300]
+            if len(history)>=8: self.reply(429,{"error":"Prea multe încercări. Încearcă din nou în 5 minute."}); return
+            history.append(time.time()); attempts[ip]=history
+            candidate=str(data.get("password",""))
+            if not PASSWORD or not hmac.compare_digest(password_hash(candidate),EXPECTED_PASSWORD):
+                self.reply(401,{"error":"Parolă incorectă."}); return
+            sid=secrets.token_urlsafe(32); sessions[sid]={"expires":now()+SESSION_SECONDS,"csrf":secrets.token_urlsafe(32)}
+            self.reply(200,{"ok":True,"csrf":sessions[sid]["csrf"]},[("Set-Cookie",cookie_header(sid,SESSION_SECONDS))]); return
+        session=get_session(self)
+        if not session: self.reply(401,{"error":"Sesiune expirată."}); return
+        if not hmac.compare_digest(str(data.get("csrf","")),session["csrf"]):
+            self.reply(403,{"error":"CSRF token invalid."}); return
+        if path=="/api/logout":
+            jar=http.cookies.SimpleCookie(); jar.load(self.headers.get("Cookie","")); morsel=jar.get(COOKIE)
+            if morsel: sessions.pop(morsel.value,None)
+            self.reply(200,{"ok":True},[("Set-Cookie",cookie_header("",0))]); return
+        if path=="/api/build":
+            try:
+                with state_lock:
+                    if build_state["status"] in ("starting","running"): raise RuntimeError("Un build rulează deja.")
+                project_id=str(data.get("project","")); project=next((p for p in PROJECTS if p["id"]==project_id),None)
+                if not project: raise ValueError("Selectează un proiect valid.")
+                timeout=min(MAX_BUILD_SECONDS,max(30,int(data.get("timeout",1800))))
+                run_build(project_id,str(data.get("platform","")),str(data.get("version","")),str(data.get("loader","")),str(data.get("loaderVersion","")),timeout)
+                self.reply(202,{"ok":True,"message":"Build pornit."})
+            except (TypeError,ValueError,RuntimeError) as exc: self.reply(400,{"error":str(exc)})
+            return
+        self.reply(404,{"error":"Not found"})
+    def websocket(self):
+        session=get_session(self)
+        origin=self.headers.get("Origin","")
+        host=self.headers.get("Host","")
+        if not session or not origin or urllib.parse.urlparse(origin).netloc!=host:
+            self.send_error(403); return
+        key=self.headers.get("Sec-WebSocket-Key","")
+        if not key: self.send_error(400); return
+        accept=base64.b64encode(hashlib.sha1((key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        self.send_response(101,"Switching Protocols"); self.send_header("Upgrade","websocket"); self.send_header("Connection","Upgrade"); self.send_header("Sec-WebSocket-Accept",accept); self.end_headers()
+        sock=self.connection
+        with clients_lock: clients.add(sock)
+        try:
+            sock.settimeout(25)
+            sock.sendall(ws_frame(json_bytes({"type":"state","state":public_state()})))
+            while True:
+                try:
+                    data=self.rfile.read(2)
+                    if len(data)<2: break
+                    opcode=data[0]&0x0f
+                    length=data[1]&0x7f
+                    if length==126:
+                        ext=self.rfile.read(2)
+                        if len(ext)<2: break
+                        length=struct.unpack("!H",ext)[0]
+                    elif length==127:
+                        ext=self.rfile.read(8)
+                        if len(ext)<8: break
+                        length=struct.unpack("!Q",ext)[0]
+                    mask=self.rfile.read(4) if data[1]&0x80 else b""
+                    payload=self.rfile.read(length) if length else b""
+                    if len(payload)<length: break
+                    if mask: payload=bytes(value ^ mask[i%4] for i,value in enumerate(payload))
+                    if opcode==8: break
+                    if opcode==9: sock.sendall(bytes([0x8A,len(payload)])+payload)
+                except socket.timeout:
+                    sock.sendall(bytes([0x89,0]))
+        except OSError: pass
+        finally:
+            with clients_lock: clients.discard(sock)
+    def do_HEAD(self): self.reply(200,{"ok":True})
+
+STARTED=now()
+if __name__=="__main__":
+    if not PASSWORD:
+        raise SystemExit("NEXUS_DASHBOARD_PASSWORD secret is required.")
+    print(f"Nexus Build Hub listening on 0.0.0.0:{PORT}",flush=True)
+    ThreadingHTTPServer(("0.0.0.0",PORT),Handler).serve_forever()
