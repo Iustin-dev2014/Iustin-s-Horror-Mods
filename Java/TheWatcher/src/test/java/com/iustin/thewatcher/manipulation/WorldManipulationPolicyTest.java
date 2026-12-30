@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.jupiter.api.Test;
 
 class WorldManipulationPolicyTest {
@@ -19,6 +22,30 @@ class WorldManipulationPolicyTest {
     void supportsZeroAndOneHundredPercentChanceBoundaries() {
         assertFalse(WorldManipulationPolicy.shouldAttempt(true, 60, 55, 0, 0));
         assertTrue(WorldManipulationPolicy.shouldAttempt(true, 60, 55, 99, 100));
+    }
+
+    @Test
+    void onlyAllowsUnpoweredTrapdoorAndFenceGateOpenStateToggles() {
+        BlockState closedTrapdoor = Blocks.OAK_TRAPDOOR.defaultBlockState()
+                .setValue(BlockStateProperties.OPEN, false)
+                .setValue(BlockStateProperties.POWERED, false);
+        BlockState openTrapdoor = closedTrapdoor.setValue(BlockStateProperties.OPEN, true);
+        BlockState closedGate = Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(BlockStateProperties.OPEN, false)
+                .setValue(BlockStateProperties.POWERED, false);
+        BlockState openGate = closedGate.setValue(BlockStateProperties.OPEN, true);
+        BlockState poweredTrapdoor = closedTrapdoor.setValue(BlockStateProperties.POWERED, true);
+        BlockState openDoor = Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(BlockStateProperties.OPEN, true);
+
+        assertTrue(WorldManipulationPolicy.isAllowedTransition(closedTrapdoor, openTrapdoor));
+        assertTrue(WorldManipulationPolicy.isAllowedTransition(closedGate, openGate));
+        assertFalse(WorldManipulationPolicy.isAllowedTransition(closedTrapdoor, closedTrapdoor));
+        assertFalse(WorldManipulationPolicy.isAllowedTransition(
+                poweredTrapdoor,
+                poweredTrapdoor.setValue(BlockStateProperties.OPEN, true)
+        ));
+        assertFalse(WorldManipulationPolicy.isAllowedTransition(closedTrapdoor, openDoor));
     }
 
     @Test
