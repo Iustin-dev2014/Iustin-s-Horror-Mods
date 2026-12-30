@@ -2,6 +2,7 @@ package com.iustin.thewatcher.gamemode;
 
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.entity.WatcherEntity;
+import com.iustin.thewatcher.ai.WatcherState;
 import com.iustin.thewatcher.fear.FearService;
 import com.iustin.thewatcher.persistence.RecoveryJournalData;
 import com.iustin.thewatcher.persistence.RecoveryService;
@@ -37,6 +38,7 @@ public final class GameModeOwnershipService {
                 || watcher.isRemoved()
                 || !WatcherConfig.SERVER.enabled.get()
                 || !WatcherConfig.SERVER.gameModeManipulationEnabled.get()
+                || watcher.getCurrentState() == WatcherState.DISAPPEARING
                 || !(watcher.level() instanceof ServerLevel level)) {
             return;
         }
