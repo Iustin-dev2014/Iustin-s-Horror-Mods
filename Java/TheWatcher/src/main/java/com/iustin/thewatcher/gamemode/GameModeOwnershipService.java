@@ -42,7 +42,7 @@ public final class GameModeOwnershipService {
         }
 
         MinecraftServer server = level.getServer();
-        long gameTime = level.getGameTime();
+        long gameTime = server.overworld().getGameTime();
         long nextReconciliation = watcher.getPersistentData().getLong(NEXT_RECONCILIATION_KEY);
         if (gameTime < nextReconciliation) {
             return;
