@@ -54,7 +54,9 @@ public final class GameModeOwnershipService {
                 gameTime + RECONCILIATION_INTERVAL_TICKS
         );
 
-        ServerPlayer target = watcher.getTarget() instanceof ServerPlayer player ? player : null;
+        ServerPlayer target = watcher.getTarget() instanceof ServerPlayer player && player.serverLevel() == level
+                ? player
+                : null;
         if (restoreInactiveOwnerships(watcher, server, target, gameTime)) {
             return;
         }
