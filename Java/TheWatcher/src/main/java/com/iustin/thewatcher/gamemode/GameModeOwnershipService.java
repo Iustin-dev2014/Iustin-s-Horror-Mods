@@ -95,6 +95,15 @@ public final class GameModeOwnershipService {
         }
     }
 
+    public static boolean ownsCurrentMode(ServerPlayer player) {
+        Objects.requireNonNull(player, "player");
+        return RecoveryJournalData.get(player.serverLevel().getServer())
+                .getGameModeEntry(player.getUUID())
+                .filter(entry -> !entry.conflict()
+                        && entry.applied() == player.gameMode.getGameModeForPlayer())
+                .isPresent();
+    }
+
     public static void onHallucination(ServerPlayer player) {
         Objects.requireNonNull(player, "player");
         if (WatcherConfig.SERVER.gameModeManipulationEnabled.get()
