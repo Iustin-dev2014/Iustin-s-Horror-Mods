@@ -44,7 +44,9 @@ public final class TheWatcher {
     private void onConfigReloading(ModConfigEvent.Reloading event) {
         if (!MOD_ID.equals(event.getConfig().getModId())
                 || event.getConfig().getType() != ModConfig.Type.SERVER
-                || WatcherConfig.SERVER.enabled.get()) {
+                || (WatcherConfig.SERVER.enabled.get()
+                && WatcherConfig.SERVER.worldManipulationEnabled.get()
+                && WatcherConfig.SERVER.gameModeManipulationEnabled.get())) {
             return;
         }
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
