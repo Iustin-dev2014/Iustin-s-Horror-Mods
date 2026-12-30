@@ -183,6 +183,94 @@ public final class RecoveryService {
         flush(server);
     }
 
+    public static boolean restoreGameMode(ServerPlayer player) {
+        Objects.requireNonNull(player, "player");
+        MinecraftServer server = player.serverLevel().getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(player.getUUID()).orElse(null);
+        if (entry == null || entry.conflict()) {
+            return false;
+        }
+        journal.markGameModePending(player.getUUID());
+        flush(server);
+        RecoveryJournalData.GameModeEntry pending = journal.getGameModeEntry(player.getUUID()).orElse(null);
+        if (pending == null) {
+            return true;
+        }
+        recoverGameMode(player, journal, pending);
+        flush(server);
+        return journal.getGameModeEntry(player.getUUID()).isEmpty();
+    }
+
+    public static boolean markGameModeRestorePending(MinecraftServer server, UUID playerId) {
+        Objects.requireNonNull(server, "server");
+        Objects.requireNonNull(playerId, "playerId");
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(playerId).orElse(null);
+        if (entry == null || entry.conflict()) {
+            return false;
+        }
+        journal.markGameModePending(playerId);
+        flush(server);
+        ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+        return player != null && restoreGameMode(player);
+    }
+
+    public static boolean undoBlockMutation(ServerPlayer actor, UUID entryId) {
+        requireAdministrator(actor);
+        Objects.requireNonNull(entryId, "entryId");
+        MinecraftServer server = actor.serverLevel().getServer();
+        RecoveryJournalData journal = RecoveryJournalData.get(server);
+        RecoveryJournalData.BlockMutationEntry entry = journal.getBlockEntry(entryId).orElse(null);
+        if (entry == null || entry.conflict()) {
+            return false;
+        }
+
+        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimension()));
+        if (level == null || !level.hasChunkAt(entry.position())) {
+            return false;
+        }
+
+        try {
+            BlockState original = NbtUtils.readBlockState(
+                    blockLookup(level.registryAccess()),
+                    entry.originalState()
+            );
+            BlockState applied = NbtUtils.readBlockState(
+                    blockLookup(level.registryAccess()),
+                    entry.appliedState()
+            );
+            BlockState current = level.getBlockState(entry.position());
+            if (current.equals(applied)) {
+                if (!level.setBlock(entry.position(), original, 3)) {
+                    return false;
+                }
+            } else if (!current.equals(original)) {
+                journal.markBlockConflict(entryId);
+                flush(server);
+                return false;
+            }
+            journal.removeBlockEntry(entryId);
+            flush(server);
+            return true;
+        } catch (RuntimeException exception) {
+            journal.markBlockConflict(entryId);
+            flush(server);
+            LOGGER.error("Selective Undo refused an unsafe world mutation {}.", entryId, exception);
+            return false;
+        }
+    }
+
+    public static List<RecoveryJournalData.BlockMutationEntry> listBlockMutations(ServerPlayer actor) {
+        requireAdministrator(actor);
+        return List.copyOf(RecoveryJournalData.get(actor.serverLevel().getServer()).blockEntries());
+    }
+
+    public static List<RecoveryJournalData.GameModeEntry> listGameModeMutations(ServerPlayer actor) {
+        requireAdministrator(actor);
+        return List.copyOf(RecoveryJournalData.get(actor.serverLevel().getServer()).gameModeEntries());
+    }
+
     public static boolean resolveGameModeConflict(
             ServerPlayer actor,
             ServerPlayer target,
