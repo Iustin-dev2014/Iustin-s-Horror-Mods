@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m venv .github/build-hub/.venv
-          .github/build-hub/.venv/bin/python -m pip install --disable-pip-version-check PyYAML
+          .github/build-hub/.venv/bin/python -m pip install --disable-pip-version-check PyYAML Pillow
           echo "$GITHUB_WORKSPACE/.github/build-hub/.venv/bin" >> "$GITHUB_PATH"
       - name: Validate Build Hub source and legacy generator
         run: |

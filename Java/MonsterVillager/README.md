@@ -2,15 +2,16 @@
 
 Standalone source project for Minecraft 1.20.1, Minecraft Forge 47.4.0, Java 17 and Gradle 8.8.
 
+## Prerequisites
+
+- JDK 17
+- Gradle 8.8
+- Python 3
+- Pillow (for the Field Manual artwork generator)
+
 ## Build
 
 Run from this directory:
-
-```bash
-gradle build
-```
-
-Regenerate resource textures and Field Manual artwork with:
 
 ```bash
 python3 tools/generate_textures.py
@@ -19,13 +20,13 @@ python3 tools/generate_field_manual.py
 gradle build
 ```
 
-The Python generators are reproducible and safe to rerun. The Field Manual generator also updates item registration and writes the manual's client classes/resources.
+The texture generator uses only the Python standard library. The Field Manual generator uses Pillow and is idempotent: it writes the manual item classes and generated PNG artwork and safely preserves the existing Monster Villager registrations.
 
 ## Layout
 
 - `src/main/java/` — common and client Java implementation.
-- `src/main/resources/` — Forge metadata, models, language files, recipes, advancements, damage types and textures.
-- `tools/` — resource generators.
+- `src/main/resources/` — Forge metadata, models, language files, recipes, advancements, damage types and generated textures.
+- `tools/` — reproducible resource and Field Manual generators.
 - `build.gradle`, `settings.gradle`, `gradle.properties` — Gradle project configuration.
 
 ## Compatibility
