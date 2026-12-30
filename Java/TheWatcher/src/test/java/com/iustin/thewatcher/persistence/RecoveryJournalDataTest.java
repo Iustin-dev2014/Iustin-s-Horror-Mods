@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RecoveryJournalDataTest {
     @Test
-    void roundTripsGameModeRecoveryAndConflictState() {
+    void roundTripsGameModeConflictWithoutAutomaticRetry() {
         RecoveryJournalData original = new RecoveryJournalData();
         UUID playerId = UUID.randomUUID();
         original.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.SPECTATOR);
@@ -28,7 +28,7 @@ class RecoveryJournalDataTest {
         assertEquals(GameType.SURVIVAL, entry.original());
         assertEquals(GameType.SPECTATOR, entry.applied());
         assertTrue(entry.conflict());
-        assertTrue(entry.recoveryPending());
+        assertFalse(entry.recoveryPending());
     }
 
     @Test
