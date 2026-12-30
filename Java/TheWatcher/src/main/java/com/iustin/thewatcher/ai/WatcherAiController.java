@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class WatcherAiController {
     private static final String STATE_KEY = "ai_state";
@@ -187,11 +188,34 @@ public final class WatcherAiController {
 
     private void tickRetreat(WatcherEntity watcher, LivingEntity target, long gameTime) {
         watcher.setAggressive(false);
-        watcher.getNavigation().stop();
         if (gameTime - stateEnteredGameTime >= RETREAT_DURATION_TICKS) {
+            watcher.getNavigation().stop();
             transition(WatcherState.COOLDOWN, TransitionReason.COOLDOWN_EXPIRED, gameTime);
-        } else if (target != null && target.isAlive()) {
-            watcher.getLookControl().setLookAt(target, 20.0F, 20.0F);
+            return;
+        }
+        if (target == null || !target.isAlive()) {
+            watcher.getNavigation().stop();
+            return;
+        }
+
+        watcher.getLookControl().setLookAt(target, 20.0F, 20.0F);
+        if (gameTime >= nextPathRefreshGameTime) {
+            Vec3 away = new Vec3(
+                    watcher.getX() - target.getX(),
+                    0.0D,
+                    watcher.getZ() - target.getZ()
+            );
+            if (away.lengthSqr() < 1.0E-4D) {
+                away = new Vec3(1.0D, 0.0D, 0.0D);
+            }
+            Vec3 destination = watcher.position().add(away.normalize().scale(24.0D));
+            watcher.getNavigation().moveTo(
+                    destination.x,
+                    destination.y,
+                    destination.z,
+                    STALK_SPEED
+            );
+            nextPathRefreshGameTime = gameTime + PATH_REFRESH_TICKS;
         }
     }
 
