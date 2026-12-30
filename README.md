@@ -5,7 +5,7 @@ Third-party materials remain subject to their respective licenses and terms.
 -->
 
 > [!CAUTION]
-> **© 2026 Iustin — All rights reserved.** Original materials are proprietary. Unauthorized copying, modification, redistribution, or commercial use is prohibited. Third-party materials remain under their respective licenses. **Full terms: [Iustin Proprietary No-Use License (IPNUL) 1.0](LICENSE).**
+> **© 2026 Iustin — All rights reserved.** Original materials are proprietary. Copying, modifying, redistributing, or using them commercially without prior written permission is prohibited. Third-party materials remain under their respective licenses. **Full terms: [Iustin Proprietary No-Use License (IPNUL) 1.0](LICENSE).**
 
 <div align="center">
 
