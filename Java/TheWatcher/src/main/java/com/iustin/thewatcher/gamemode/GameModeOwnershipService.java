@@ -11,7 +11,6 @@ import java.util.Objects;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -20,6 +19,9 @@ import net.minecraft.world.level.GameType;
  */
 public final class GameModeOwnershipService {
     private static final String NEXT_EVALUATION_KEY = "the_watcher_next_gamemode_evaluation";
+    private static final String NEXT_RECONCILIATION_KEY = "the_watcher_next_gamemode_reconciliation";
+    private static final int RECONCILIATION_INTERVAL_TICKS = 20;
+    private static final int MAX_RECONCILIATIONS_PER_TICK = 64;
     private static final String EXPIRES_AT_KEY = "the_watcher_gamemode_expires_at";
     private static final String OWNER_KEY = "the_watcher_gamemode_owner";
     private static final String HALLUCINATION_TRIGGER_KEY = "the_watcher_gamemode_hallucination_trigger";
@@ -40,6 +42,15 @@ public final class GameModeOwnershipService {
 
         MinecraftServer server = level.getServer();
         long gameTime = level.getGameTime();
+        long nextReconciliation = watcher.getPersistentData().getLong(NEXT_RECONCILIATION_KEY);
+        if (gameTime < nextReconciliation) {
+            return;
+        }
+        watcher.getPersistentData().putLong(
+                NEXT_RECONCILIATION_KEY,
+                gameTime + RECONCILIATION_INTERVAL_TICKS
+        );
+
         ServerPlayer target = watcher.getTarget() instanceof ServerPlayer player ? player : null;
         if (restoreInactiveOwnerships(server, target, gameTime)) {
             return;
@@ -132,7 +143,11 @@ public final class GameModeOwnershipService {
             long gameTime
     ) {
         boolean restoredCurrentTarget = false;
+        int inspectedEntries = 0;
         for (RecoveryJournalData.GameModeEntry entry : RecoveryJournalData.get(server).gameModeEntries()) {
+            if (inspectedEntries++ >= MAX_RECONCILIATIONS_PER_TICK) {
+                break;
+            }
             if (entry.conflict()) {
                 continue;
             }
