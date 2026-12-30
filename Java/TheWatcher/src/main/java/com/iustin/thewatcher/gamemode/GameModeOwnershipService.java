@@ -117,9 +117,12 @@ public final class GameModeOwnershipService {
                 .isPresent();
     }
 
-    public static void onHallucination(ServerPlayer player) {
+    public static void onHallucination(ServerPlayer player, WatcherEntity watcher) {
         Objects.requireNonNull(player, "player");
-        if (WatcherConfig.SERVER.gameModeManipulationEnabled.get()
+        if (watcher != null
+                && watcher.level() == player.level()
+                && watcher.getTarget() == player
+                && WatcherConfig.SERVER.gameModeManipulationEnabled.get()
                 && WatcherConfig.SERVER.gameModeHallucinationTriggerEnabled.get()) {
             player.getPersistentData().putBoolean(HALLUCINATION_TRIGGER_KEY, true);
         }
