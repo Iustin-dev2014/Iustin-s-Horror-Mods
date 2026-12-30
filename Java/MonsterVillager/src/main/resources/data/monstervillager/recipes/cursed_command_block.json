@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" T ", "TCT", " T "],
+  "key": {"T": {"item": "minecraft:totem_of_undying"}, "C": {"item": "minecraft:command_block"}},
+  "result": {"item": "monstervillager:cursed_command_block"}
+}
