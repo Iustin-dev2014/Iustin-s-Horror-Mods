@@ -165,12 +165,14 @@ public final class RecoveryJournalData extends SavedData {
         }
     }
 
-    public void markGameModePending(UUID playerId) {
+    public boolean markGameModePending(UUID playerId) {
         GameModeEntry entry = gameModeEntries.get(Objects.requireNonNull(playerId, "playerId"));
-        if (entry != null && !entry.conflict() && !entry.recoveryPending()) {
-            gameModeEntries.put(playerId, entry.withRecoveryPending(true));
-            setDirty();
+        if (entry == null || entry.conflict() || entry.recoveryPending()) {
+            return false;
         }
+        gameModeEntries.put(playerId, entry.withRecoveryPending(true));
+        setDirty();
+        return true;
     }
 
     public List<GameModeEntry> gameModeEntries() {
