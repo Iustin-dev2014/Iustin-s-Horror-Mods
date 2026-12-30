@@ -113,7 +113,7 @@ public final class FearGameplayService {
 
         if (nearest != null
                 && player.distanceToSqr(nearest) <= square(WatcherConfig.SERVER.hallucinationRadius.get())) {
-            HallucinationService.evaluate(player, fear.value());
+            HallucinationService.evaluate(player, fear.value(), nearest);
         }
     }
 
