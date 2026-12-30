@@ -6,11 +6,11 @@ on:
       - main
       - feature/the-watcher
     paths:
-      - 'TheWatcher/**'
+      - 'Java/TheWatcher/**'
       - '.github/workflows/the-watcher.yml'
   pull_request:
     paths:
-      - 'TheWatcher/**'
+      - 'Java/TheWatcher/**'
       - '.github/workflows/the-watcher.yml'
   workflow_dispatch:
 
@@ -39,12 +39,12 @@ jobs:
         with:
           gradle-version: '8.8'
       - name: Run unit tests, static analysis, build, and dedicated GameTests
-        working-directory: TheWatcher
+        working-directory: Java/TheWatcher
         run: gradle --no-daemon clean test check build runGameTestServer
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
           name: the-watcher-forge-1.20.1
-          path: TheWatcher/build/libs/*.jar
+          path: Java/TheWatcher/build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
