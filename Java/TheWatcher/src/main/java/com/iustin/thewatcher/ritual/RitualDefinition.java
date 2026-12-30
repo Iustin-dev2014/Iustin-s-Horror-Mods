@@ -7,7 +7,7 @@ public record RitualDefinition(
         int interruptionCooldownTicks
 ) {
     public static final RitualDefinition ECHO_BANISHMENT =
-            new RitualDefinition("echo_banishment", 64, 3, 100);
+            new RitualDefinition("echo_banishment", 64, 3, 240);
 
     public RitualDefinition {
         if (id == null || id.isBlank()

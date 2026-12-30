@@ -23,13 +23,13 @@ The first ritual definition is **Echo Banishment**:
 3. Place a Soul Torch on top of each Crying Obsidian block.
 4. While a canonical Watcher is active within 64 blocks, right-click the Lodestone with an Echo Shard in the main hand.
 
-The server consumes one Echo Shard (unless the player is in Creative) and starts a single world-wide ritual session bound to the exact canonical Watcher UUID. The channeler must remain alive, in the same dimension, and within three blocks of the altar. The ritual pauses if the Watcher is unloaded, changes dimension, or withdraws beyond 64 blocks. The Watcher can interrupt while it is within the configured interruption radius and has line of sight to the channeler. An interruption removes the configured percentage of progress and places the Watcher into its Ritual Interrupted AI state, followed by an actual pathfinding retreat away from the channeler. Ordinary damage is ignored: only the ritual banishment path can defeat the entity through normal gameplay.
+The server consumes one Echo Shard (unless the player is in Creative) and starts a single world-wide ritual session bound to the exact canonical Watcher UUID. The channeler must remain alive, in the same dimension, and within three blocks of the altar. The ritual pauses if the Watcher is unloaded, changes dimension, or withdraws beyond 64 blocks. The Watcher can interrupt while it is within the configured interruption radius and has line of sight to the channeler. An interruption removes the configured percentage of progress and places the Watcher into its Ritual Interrupted AI state, followed by an actual pathfinding retreat away from the channeler. The configurable interruption cooldown defaults to 240 ticks so the retreat can complete before another interruption. Ordinary damage is ignored: only the ritual banishment path can defeat the entity through normal gameplay.
 
 Completing the configured channel time discards the exact Watcher UUID and stores a temporary world-wide banishment deadline against Overworld game time. If the entity is currently unloaded, its canonical lease is released. All Watcher entity joins are rejected until the deadline expires, preventing both the banished UUID and replacement entities from bypassing the temporary banishment. This is a ritual-only defeat path; ordinary combat remains non-permanent. The persisted banishment marker is exposed for encounter/spawn gating. The natural spawn director must consult the global banishment marker when its spawning phase is implemented.
 
 ## Configuration
 
-New settings are under fear, hallucinations, and rituals in the_watcher-server.toml. Values are bounded by ForgeConfigSpec. Network messages use a strict protocol version and are server-to-client only for gameplay presentation.
+New settings are under fear, hallucinations, and rituals in the_watcher-server.toml, including interruption cooldown, progress penalty, and banishment duration. Values are bounded by ForgeConfigSpec. Network messages use a strict protocol version and are server-to-client only for gameplay presentation.
 
 ## Verification limits
 

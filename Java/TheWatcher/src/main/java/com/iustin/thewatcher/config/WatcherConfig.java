@@ -41,6 +41,7 @@ public final class WatcherConfig {
         public final ForgeConfigSpec.IntValue ritualRequiredTicks;
         public final ForgeConfigSpec.IntValue ritualInterruptionRadius;
         public final ForgeConfigSpec.IntValue ritualInterruptionPenaltyPercent;
+        public final ForgeConfigSpec.IntValue ritualInterruptionCooldownTicks;
         public final ForgeConfigSpec.IntValue ritualBanishmentTicks;
         public final ForgeConfigSpec.IntValue maximumWorldChangesPerEvent;
         public final ForgeConfigSpec.BooleanValue memorySensorsEnabled;
@@ -107,6 +108,8 @@ public final class WatcherConfig {
                     .defineInRange("interruptionRadius", 16, 4, 64);
             ritualInterruptionPenaltyPercent = builder.comment("Percentage of ritual progress removed by an interruption.")
                     .defineInRange("interruptionPenaltyPercent", 25, 0, 100);
+            ritualInterruptionCooldownTicks = builder.comment("Minimum ticks between Watcher ritual interruptions; allows the Watcher to retreat.")
+                    .defineInRange("interruptionCooldownTicks", 240, 20, 12000);
             ritualBanishmentTicks = builder.comment("Temporary banishment duration in Overworld game ticks.")
                     .defineInRange("banishmentTicks", 24000, 200, 2400000);
             builder.pop();

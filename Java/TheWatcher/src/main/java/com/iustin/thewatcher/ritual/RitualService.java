@@ -140,7 +140,7 @@ public final class RitualService {
             if (gameTime >= session.nextInterruptionGameTime()) {
                 data.updateProgress(
                         session.progress(),
-                        gameTime + RitualDefinition.ECHO_BANISHMENT.interruptionCooldownTicks()
+                        gameTime + WatcherConfig.SERVER.ritualInterruptionCooldownTicks.get()
                 );
                 player.displayClientMessage(
                         Component.literal("The ritual is suspended: the Watcher has withdrawn beyond the altar's reach."),
@@ -159,7 +159,7 @@ public final class RitualService {
 
         if (canInterrupt && gameTime >= session.nextInterruptionGameTime()) {
             progress = RitualProgressPolicy.afterInterruption(progress, requiredTicks, interruptionPenalty);
-            long nextInterruption = gameTime + RitualDefinition.ECHO_BANISHMENT.interruptionCooldownTicks();
+            long nextInterruption = gameTime + WatcherConfig.SERVER.ritualInterruptionCooldownTicks.get();
             data.updateProgress(progress, nextInterruption);
             watcher.interruptRitual(player, ritualLevel.getGameTime());
             player.displayClientMessage(
