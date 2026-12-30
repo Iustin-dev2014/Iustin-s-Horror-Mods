@@ -334,6 +334,9 @@ public final class RecoveryService {
             RecoveryJournalData journal,
             RecoveryJournalData.GameModeEntry entry
     ) {
+        if (entry.conflict()) {
+            return;
+        }
         GameType current = player.gameMode.getGameModeForPlayer();
         GameModeRecoveryPolicy.Decision decision = GameModeRecoveryPolicy.evaluate(current, entry);
         switch (decision) {
@@ -362,6 +365,9 @@ public final class RecoveryService {
             RecoveryJournalData journal,
             RecoveryJournalData.BlockMutationEntry entry
     ) {
+        if (entry.conflict()) {
+            return;
+        }
         try {
             BlockState original = NbtUtils.readBlockState(
                     blockLookup(level.registryAccess()),
