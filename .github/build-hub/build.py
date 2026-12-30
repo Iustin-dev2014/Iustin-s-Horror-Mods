@@ -10,11 +10,11 @@ OUT=ROOT/".github/build-hub/artifacts"
 def emit(s): print(s,flush=True)
 def run(command,cwd,timeout,env=None):
     emit("$ "+" ".join(command))
-    p=subprocess.Popen(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=True)
+    p=subprocess.Popen(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=False)
     timed_out=threading.Event()
     def terminate():
         timed_out.set()
-        try: os.killpg(p.pid,signal.SIGKILL)
+        try: os.killpg(os.getpgid(p.pid),signal.SIGKILL)
         except ProcessLookupError: pass
     watchdog=threading.Timer(timeout,terminate)
     watchdog.daemon=True
