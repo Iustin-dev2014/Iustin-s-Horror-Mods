@@ -19,6 +19,7 @@ clients_lock = threading.Lock()
 state_lock = threading.Lock()
 build_state = {"status": "idle", "project": None, "started": None, "finished": None, "progress": 0, "phase": "Ready", "log": [], "artifact": None, "error": None}
 build_thread: threading.Thread | None = None
+build_history: list[dict] = []
 
 def now() -> int: return int(time.time())
 def password_hash(value: str) -> bytes:
@@ -60,7 +61,7 @@ def update(**values) -> None:
 
 def public_state() -> dict:
     with state_lock:
-        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:])}
+        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:]), "history": list(build_history)}
 
 def scan_projects() -> list[dict]:
     found = []
@@ -118,6 +119,9 @@ def run_build(project_id: str, platform: str, version: str, loader: str, loader_
         try:
             cmd=[os.environ.get("PYTHON","python3"),str(STATIC.parent/"build.py"),"--project",project_id,"--timeout",str(max(30,timeout))]
             proc=subprocess.Popen(cmd,cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1,start_new_session=True)
+            pid_file=STATIC.parent/"logs/build.pid"
+            pid_file.parent.mkdir(parents=True,exist_ok=True)
+            pid_file.write_text(str(proc.pid),encoding="ascii")
             timed_out=threading.Event()
             def terminate_on_timeout():
                 timed_out.set()
@@ -140,13 +144,25 @@ def run_build(project_id: str, platform: str, version: str, loader: str, loader_
                 code=proc.wait()
             finally:
                 watchdog.cancel()
+                pid_file.unlink(missing_ok=True)
             if timed_out.is_set(): raise TimeoutError("Build-ul a depășit limita de timp.")
             if code != 0: raise RuntimeError(f"Procesul de build s-a încheiat cu exit code {code}.")
-            artifact=next((str(p.relative_to(ROOT)) for p in sorted((ROOT/".github/build-hub/artifacts").glob("*")) if p.is_file()),None)
-            update(status="success",progress=100,phase="Build finalizat",finished=now(),artifact=artifact)
+            artifacts=[p for p in (ROOT/".github/build-hub/artifacts").glob("*") if p.is_file()]
+            artifact=str(max(artifacts,key=lambda p:p.stat().st_mtime).relative_to(ROOT)) if artifacts else None
+            finished=now()
+            with state_lock:
+                build_history.append({"project":project["name"],"status":"success","started":build_state["started"],"finished":finished,"duration":int(time.monotonic()-started),"artifact":artifact,"error":None})
+                del build_history[:-100]
+            update(status="success",progress=100,phase="Build finalizat",finished=finished,artifact=artifact)
             log(f"Build finalizat în {int(time.monotonic()-started)} secunde.","success")
         except Exception as exc:
-            update(status="failed",progress=100,phase="Build eșuat",finished=now(),error=str(exc))
+            try: (STATIC.parent/"logs/build.pid").unlink(missing_ok=True)
+            except OSError: pass
+            finished=now()
+            with state_lock:
+                build_history.append({"project":project["name"],"status":"failed","started":build_state["started"],"finished":finished,"duration":int(time.monotonic()-started),"artifact":None,"error":str(exc)})
+                del build_history[:-100]
+            update(status="failed",progress=100,phase="Build eșuat",finished=finished,error=str(exc))
             log(f"EROARE: {exc}","error")
     with state_lock:
         if build_state["status"] in ("starting","running"): raise RuntimeError("Există deja un build în execuție.")
