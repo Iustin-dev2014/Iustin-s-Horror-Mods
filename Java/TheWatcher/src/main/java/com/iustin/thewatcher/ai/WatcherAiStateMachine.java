@@ -73,33 +73,38 @@ public final class WatcherAiStateMachine {
         EnumMap<WatcherState, Set<WatcherState>> transitions = new EnumMap<>(WatcherState.class);
         transitions.put(WatcherState.DORMANT, EnumSet.of(
                 WatcherState.OBSERVATION,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.OBSERVATION, EnumSet.of(
                 WatcherState.SUSPICION,
                 WatcherState.STALKING,
                 WatcherState.DORMANT,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.SUSPICION, EnumSet.of(
                 WatcherState.OBSERVATION,
                 WatcherState.STALKING,
                 WatcherState.HUNTING,
                 WatcherState.RETREAT,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.STALKING, EnumSet.of(
                 WatcherState.SUSPICION,
                 WatcherState.HUNTING,
                 WatcherState.ATTACK,
                 WatcherState.RETREAT,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.HUNTING, EnumSet.of(
                 WatcherState.STALKING,
                 WatcherState.ATTACK,
                 WatcherState.RETREAT,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.ATTACK, EnumSet.of(
                 WatcherState.HUNTING,
@@ -110,16 +115,19 @@ public final class WatcherAiStateMachine {
         transitions.put(WatcherState.RETREAT, EnumSet.of(
                 WatcherState.STALKING,
                 WatcherState.COOLDOWN,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.DISAPPEARING, EnumSet.of(
                 WatcherState.COOLDOWN,
-                WatcherState.DORMANT
+                WatcherState.DORMANT,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.COOLDOWN, EnumSet.of(
                 WatcherState.DORMANT,
                 WatcherState.OBSERVATION,
-                WatcherState.DISAPPEARING
+                WatcherState.DISAPPEARING,
+                WatcherState.RITUAL_INTERRUPTED
         ));
         transitions.put(WatcherState.RITUAL_INTERRUPTED, EnumSet.of(
                 WatcherState.RETREAT,

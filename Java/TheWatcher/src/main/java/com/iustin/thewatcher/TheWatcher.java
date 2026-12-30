@@ -2,6 +2,7 @@ package com.iustin.thewatcher;
 
 import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.entity.WatcherEntity;
+import com.iustin.thewatcher.network.WatcherNetwork;
 import com.iustin.thewatcher.persistence.RecoveryService;
 import com.iustin.thewatcher.registry.ModEntities;
 import net.minecraft.server.MinecraftServer;
@@ -10,6 +11,7 @@ import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
@@ -21,6 +23,7 @@ public final class TheWatcher {
         IEventBus modEventBus = context.getModEventBus();
         ModEntities.ENTITY_TYPES.register(modEventBus);
         modEventBus.addListener(this::registerEntityAttributes);
+        modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::onConfigReloading);
         context.registerConfig(
                 ModConfig.Type.SERVER,
@@ -32,6 +35,10 @@ public final class TheWatcher {
 
     private void registerEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.WATCHER.get(), WatcherEntity.createAttributes().build());
+    }
+
+    private void commonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(WatcherNetwork::register);
     }
 
     private void onConfigReloading(ModConfigEvent.Reloading event) {

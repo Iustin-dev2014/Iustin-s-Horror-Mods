@@ -1,12 +1,14 @@
 package com.iustin.thewatcher.entity;
 
 import com.iustin.thewatcher.ai.WatcherAiController;
-import com.iustin.thewatcher.admin.AdminPermissionPolicy;
 import com.iustin.thewatcher.ai.WatcherState;
+import com.iustin.thewatcher.admin.AdminPermissionPolicy;
+import com.iustin.thewatcher.config.WatcherConfig;
 import com.iustin.thewatcher.encounter.EncounterDirector;
 import com.iustin.thewatcher.persistence.WatcherCoordinator;
 import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -16,7 +18,6 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 
@@ -51,7 +52,7 @@ public final class WatcherEntity extends Monster {
     public void tick() {
         super.tick();
         if (!level().isClientSide) {
-            if (!com.iustin.thewatcher.config.WatcherConfig.SERVER.enabled.get()) {
+            if (!WatcherConfig.SERVER.enabled.get()) {
                 setTarget(null);
                 setAggressive(false);
                 getNavigation().stop();
@@ -80,6 +81,10 @@ public final class WatcherEntity extends Monster {
                 : persistedEvaluation;
     }
 
+    public WatcherState getCurrentState() {
+        return aiController.currentState();
+    }
+
     public long getNextEncounterEvaluationGameTime() {
         return nextEncounterEvaluationGameTime;
     }
@@ -103,6 +108,13 @@ public final class WatcherEntity extends Monster {
             throw new SecurityException("Watcher AI overrides require an OP4 actor on the same server.");
         }
         return aiController.administratorOverride(state, gameTime);
+    }
+
+    public void interruptRitual(ServerPlayer channeler, long gameTime) {
+        if (level().isClientSide || channeler == null || channeler.serverLevel() != level()) {
+            throw new IllegalArgumentException("Ritual interruption requires a channeler in the Watcher's server level.");
+        }
+        aiController.ritualInterrupted(this, channeler, gameTime);
     }
 
     @Override

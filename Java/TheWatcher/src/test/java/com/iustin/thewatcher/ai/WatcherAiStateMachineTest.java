@@ -1,5 +1,6 @@
 package com.iustin.thewatcher.ai;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,6 +53,27 @@ class WatcherAiStateMachineTest {
                 10L
         ).isPresent());
         assertEquals(WatcherState.ATTACK, machine.currentState());
+    }
+
+    @Test
+    void ritualInterruptionIsReachableFromEveryOperationalState() {
+        List<WatcherState> operationalStates = List.of(
+                WatcherState.DORMANT,
+                WatcherState.OBSERVATION,
+                WatcherState.SUSPICION,
+                WatcherState.STALKING,
+                WatcherState.HUNTING,
+                WatcherState.ATTACK,
+                WatcherState.RETREAT,
+                WatcherState.DISAPPEARING,
+                WatcherState.COOLDOWN
+        );
+        for (WatcherState state : operationalStates) {
+            assertTrue(
+                    new WatcherAiStateMachine(state).canTransitionTo(WatcherState.RITUAL_INTERRUPTED),
+                    "Ritual interruption must be reachable from " + state
+            );
+        }
     }
 
     @Test

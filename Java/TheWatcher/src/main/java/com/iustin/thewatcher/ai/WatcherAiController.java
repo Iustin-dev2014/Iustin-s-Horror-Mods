@@ -4,13 +4,10 @@ import com.iustin.thewatcher.entity.WatcherEntity;
 import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
-/**
- * Drives the Watcher's high-level state machine on the logical server.
- * Navigation and damage are only issued from the entity tick.
- */
 public final class WatcherAiController {
     private static final String STATE_KEY = "ai_state";
     private static final String STATE_ENTERED_KEY = "ai_state_entered";
@@ -26,6 +23,7 @@ public final class WatcherAiController {
     private static final long ATTACK_COOLDOWN_TICKS = 24L;
     private static final long RETREAT_DURATION_TICKS = 60L;
     private static final long COOLDOWN_DURATION_TICKS = 100L;
+    private static final long RITUAL_INTERRUPTED_DURATION_TICKS = 80L;
 
     private WatcherAiStateMachine stateMachine = new WatcherAiStateMachine();
     private long stateEnteredGameTime;
@@ -42,6 +40,20 @@ public final class WatcherAiController {
                 stateMachine.transitionTo(nextState, TransitionReason.ADMIN_OVERRIDE, gameTime);
         changed.ifPresent(ignored -> stateEnteredGameTime = gameTime);
         return changed.isPresent();
+    }
+
+    public void ritualInterrupted(WatcherEntity watcher, ServerPlayer channeler, long gameTime) {
+        Objects.requireNonNull(watcher, "watcher");
+        Objects.requireNonNull(channeler, "channeler");
+        if (watcher.level().isClientSide || channeler.serverLevel() != watcher.level()) {
+            throw new IllegalArgumentException("Ritual channeler must be in the Watcher's server level.");
+        }
+        watcher.setTarget(channeler);
+        Optional<WatcherAiStateMachine.Transition> changed =
+                stateMachine.transitionTo(WatcherState.RITUAL_INTERRUPTED, TransitionReason.RITUAL_INTERRUPTED, gameTime);
+        changed.ifPresent(ignored -> stateEnteredGameTime = gameTime);
+        watcher.setAggressive(false);
+        watcher.getNavigation().stop();
     }
 
     public void save(CompoundTag tag) {
@@ -112,7 +124,8 @@ public final class WatcherAiController {
             case ATTACK -> tickAttack(watcher, target, distanceSquared, gameTime);
             case RETREAT -> tickRetreat(watcher, target, gameTime);
             case COOLDOWN -> tickCooldown(watcher, gameTime);
-            case DISAPPEARING, RITUAL_INTERRUPTED -> {
+            case RITUAL_INTERRUPTED -> tickRitualInterrupted(watcher, target, gameTime);
+            case DISAPPEARING -> {
                 watcher.setAggressive(false);
                 watcher.getNavigation().stop();
             }
@@ -187,6 +200,17 @@ public final class WatcherAiController {
         watcher.getNavigation().stop();
         if (gameTime - stateEnteredGameTime >= COOLDOWN_DURATION_TICKS) {
             transition(WatcherState.DORMANT, TransitionReason.COOLDOWN_EXPIRED, gameTime);
+        }
+    }
+
+    private void tickRitualInterrupted(WatcherEntity watcher, LivingEntity target, long gameTime) {
+        watcher.setAggressive(false);
+        watcher.getNavigation().stop();
+        if (target != null && target.isAlive()) {
+            watcher.getLookControl().setLookAt(target, 20.0F, 20.0F);
+        }
+        if (gameTime - stateEnteredGameTime >= RITUAL_INTERRUPTED_DURATION_TICKS) {
+            transition(WatcherState.RETREAT, TransitionReason.RITUAL_INTERRUPTED, gameTime);
         }
     }
 
