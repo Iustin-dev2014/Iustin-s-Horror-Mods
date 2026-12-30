@@ -32,6 +32,20 @@ class RecoveryJournalDataTest {
     }
 
     @Test
+    void doesNotAutomaticallyRequeueKnownConflicts() {
+        RecoveryJournalData data = new RecoveryJournalData();
+        UUID playerId = UUID.randomUUID();
+        data.addGameModeEntry(playerId, GameType.SURVIVAL, GameType.ADVENTURE);
+        data.markGameModeConflict(playerId);
+        data.markGameModePending(playerId);
+        data.markAllPending();
+
+        RecoveryJournalData.GameModeEntry entry = data.getGameModeEntry(playerId).orElseThrow();
+        assertTrue(entry.conflict());
+        assertFalse(entry.recoveryPending());
+    }
+
+    @Test
     void roundTripsBlockRecoveryIntentAndCopiesNbtPayloads() {
         RecoveryJournalData original = new RecoveryJournalData();
         UUID id = UUID.randomUUID();
