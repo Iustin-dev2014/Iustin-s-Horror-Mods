@@ -12,6 +12,7 @@ public final class ClientHorrorState {
     private static HallucinationType activeHallucination;
     private static int hallucinationTicks;
     private static float hallucinationIntensity;
+    private static boolean visualEffectsEnabled;
     private static boolean cameraEnabled;
 
     private ClientHorrorState() {
@@ -28,6 +29,7 @@ public final class ClientHorrorState {
             HallucinationType type,
             int durationTicks,
             float intensity,
+            boolean visualsEnabled,
             boolean audioEnabled,
             boolean cameraEffectsEnabled
     ) {
@@ -38,6 +40,7 @@ public final class ClientHorrorState {
         activeHallucination = type;
         hallucinationTicks = Math.max(1, durationTicks);
         hallucinationIntensity = Math.max(0.0F, Math.min(1.0F, intensity));
+        visualEffectsEnabled = visualsEnabled;
         cameraEnabled = cameraEffectsEnabled;
 
         if (audioEnabled) {
@@ -61,6 +64,7 @@ public final class ClientHorrorState {
             if (hallucinationTicks == 0) {
                 activeHallucination = null;
                 hallucinationIntensity = 0.0F;
+                visualEffectsEnabled = false;
                 cameraEnabled = false;
             }
         }
@@ -68,6 +72,7 @@ public final class ClientHorrorState {
             fearHudVisible = false;
             activeHallucination = null;
             hallucinationTicks = 0;
+            visualEffectsEnabled = false;
             cameraEnabled = false;
         }
     }
@@ -90,6 +95,10 @@ public final class ClientHorrorState {
 
     public static float hallucinationIntensity() {
         return hallucinationIntensity;
+    }
+
+    public static boolean visualEffectsEnabled() {
+        return visualEffectsEnabled && activeHallucination != null && hallucinationTicks > 0;
     }
 
     public static boolean cameraEffectsEnabled() {
