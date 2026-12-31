@@ -22,22 +22,31 @@ class WorldManipulationPolicyTest {
     }
 
     @Test
-    void allowsOnlyUnpoweredOpenStateTogglesOnSupportedBlocks() {
-        assertTrue(allowedTransition(false, true, true, false, false));
-        assertTrue(allowedTransition(false, true, true, true, false));
+    void allowsUnpoweredOpenStateTogglesOnTrapdoorsAndFenceGates() {
+        assertTrue(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.TRAPDOOR, false, true, false, false));
+        assertTrue(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.FENCE_GATE, false, true, false, false));
     }
 
     @Test
     void rejectsUnsupportedOrUnsafeBlockTransitions() {
-        assertFalse(allowedTransition(true, true, true, false, false));
-        assertFalse(allowedTransition(false, false, true, false, false));
-        assertFalse(allowedTransition(false, true, false, false, false));
-        assertFalse(allowedTransition(false, true, true, false, true));
-        assertFalse(allowedTransition(false, true, true, true, true));
+        assertFalse(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.OTHER, false, true, false, false));
+        assertFalse(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.TRAPDOOR, true, true, false, false));
+        assertFalse(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.TRAPDOOR, false, false, false, false));
+        assertFalse(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.TRAPDOOR, false, true, true, false));
+        assertFalse(allowedTransition(
+                WorldManipulationPolicy.SupportedBlockType.TRAPDOOR, false, true, false, true));
         assertFalse(WorldManipulationPolicy.isAllowedTransition(
-                false, true, true, false, false, false, false, false));
+                false, true, WorldManipulationPolicy.SupportedBlockType.TRAPDOOR,
+                false, false, false, false, false));
         assertFalse(WorldManipulationPolicy.isAllowedTransition(
-                false, true, true, true, false, false, false, false));
+                false, true, WorldManipulationPolicy.SupportedBlockType.TRAPDOOR,
+                true, false, false, false, false));
     }
 
     @Test
@@ -51,20 +60,20 @@ class WorldManipulationPolicyTest {
     }
 
     private static boolean allowedTransition(
-            boolean originalOpen,
+            WorldManipulationPolicy.SupportedBlockType blockType,
+            boolean hasBlockEntity,
             boolean appliedOpen,
-            boolean supportedBlock,
             boolean originalPowered,
             boolean appliedPowered
     ) {
         return WorldManipulationPolicy.isAllowedTransition(
-                false,
+                hasBlockEntity,
                 true,
-                supportedBlock,
+                blockType,
                 true,
                 originalPowered,
                 appliedPowered,
-                originalOpen,
+                false,
                 appliedOpen
         );
     }
