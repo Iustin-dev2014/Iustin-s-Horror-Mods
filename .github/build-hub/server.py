@@ -20,6 +20,7 @@ state_lock = threading.Lock()
 build_state = {"status": "idle", "project": None, "started": None, "finished": None, "progress": 0, "phase": "Ready", "log": [], "artifact": None, "error": None}
 build_thread: threading.Thread | None = None
 build_history: list[dict] = []
+refresh_state = {"status":"idle","started":None,"finished":None,"branch":None,"commit":None,"updated":0,"added":0,"modified":0,"deleted":0,"error":None}
 
 def now() -> int: return int(time.time())
 def password_hash(value: str) -> bytes:
@@ -61,7 +62,7 @@ def update(**values) -> None:
 
 def public_state() -> dict:
     with state_lock:
-        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:]), "history": list(build_history)}
+        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:]), "history": list(build_history), "refresh": dict(refresh_state)}
 
 def scan_projects() -> list[dict]:
     found = []
@@ -165,9 +166,76 @@ def run_build(project_id: str, platform: str, version: str, loader: str, loader_
             update(status="failed",progress=100,phase="Build eșuat",finished=finished,error=str(exc))
             log(f"EROARE: {exc}","error")
     with state_lock:
-        if build_state["status"] in ("starting","running"): raise RuntimeError("Există deja un build în execuție.")
+        if build_state["status"] in ("starting","running") or refresh_state["status"] == "running": raise RuntimeError("Există deja un build sau un Mega Refresh în execuție.")
         build_state.update(status="starting",project=project["name"],started=now(),finished=None,progress=1,phase="Pornire build",artifact=None,error=None)
     build_thread=threading.Thread(target=worker,daemon=True); build_thread.start()
+
+def mega_refresh() -> dict:
+    global PROJECTS
+    with state_lock:
+        if build_state["status"] in ("starting", "running"):
+            raise RuntimeError("Refresh-ul este blocat cât timp rulează un build.")
+        if refresh_state["status"] == "running":
+            raise RuntimeError("Mega Refresh rulează deja.")
+        refresh_state.update(
+            status="running", started=now(), finished=None, branch=None, commit=None,
+            updated=0, added=0, modified=0, deleted=0, error=None
+        )
+    broadcast({"type":"state","state":public_state()})
+    try:
+        branch_result = subprocess.run(
+            ["git", "branch", "--show-current"], cwd=ROOT, text=True,
+            capture_output=True, check=True, timeout=10
+        )
+        branch = branch_result.stdout.strip()
+        if not branch or branch.startswith("-"):
+            raise RuntimeError("Checkout-ul nu este pe un branch local valid.")
+        subprocess.run(
+            ["git", "check-ref-format", "--branch", branch],
+            cwd=ROOT, text=True, capture_output=True, check=True, timeout=10
+        )
+        remote_ref = "refs/remotes/origin/" + branch
+        subprocess.run(
+            ["git", "fetch", "--prune", "origin", "+refs/heads/" + branch + ":" + remote_ref],
+            cwd=ROOT, text=True, capture_output=True, check=True, timeout=180
+        )
+        diff = subprocess.run(
+            ["git", "diff", "--name-status", "--no-renames", "-z", "HEAD", remote_ref],
+            cwd=ROOT, text=True, capture_output=True, check=True, timeout=30
+        ).stdout.split("\\0")
+        counts = {"added": 0, "modified": 0, "deleted": 0}
+        for index in range(0, len(diff) - 1, 2):
+            status = diff[index]
+            if status == "A": counts["added"] += 1
+            elif status == "D": counts["deleted"] += 1
+            elif status: counts["modified"] += 1
+        updated = sum(counts.values())
+        subprocess.run(
+            ["git", "reset", "--hard", remote_ref],
+            cwd=ROOT, text=True, capture_output=True, check=True, timeout=120
+        )
+        PROJECTS = scan_projects()
+        commit = subprocess.run(
+            ["git", "rev-parse", "--short=12", "HEAD"],
+            cwd=ROOT, text=True, capture_output=True, check=True, timeout=10
+        ).stdout.strip()
+        result = {
+            "status":"success", "started":refresh_state["started"], "finished":now(),
+            "branch":branch, "commit":commit, "updated":updated,
+            "added":counts["added"], "modified":counts["modified"],
+            "deleted":counts["deleted"], "error":None
+        }
+        with state_lock:
+            refresh_state.update(result)
+        log(f"MEGA REFRESH SUCCESS: {updated} fișiere sincronizate ({counts['added']} noi, {counts['modified']} modificate, {counts['deleted']} șterse); branch={branch}; commit={commit}.", "success")
+        broadcast({"type":"state","state":public_state()})
+        return {"refresh":dict(result),"projects":PROJECTS}
+    except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+        with state_lock:
+            refresh_state.update(status="failed", finished=now(), error=str(exc))
+        log("MEGA REFRESH FAILED: " + str(exc), "error")
+        broadcast({"type":"state","state":public_state()})
+        raise RuntimeError("Mega Refresh a eșuat: " + str(exc)) from exc
 
 class Handler(BaseHTTPRequestHandler):
     server_version="NexusBuildHub/1.0"
@@ -265,10 +333,17 @@ class Handler(BaseHTTPRequestHandler):
             jar=http.cookies.SimpleCookie(); jar.load(self.headers.get("Cookie","")); morsel=jar.get(COOKIE)
             if morsel: sessions.pop(morsel.value,None)
             self.reply(200,{"ok":True},[("Set-Cookie",cookie_header("",0))]); return
+        if path=="/api/mega-refresh":
+            try:
+                result=mega_refresh()
+                self.reply(200,{"ok":True,**result})
+            except RuntimeError as exc:
+                self.reply(409,{"error":str(exc)})
+            return
         if path=="/api/build":
             try:
                 with state_lock:
-                    if build_state["status"] in ("starting","running"): raise RuntimeError("Un build rulează deja.")
+                    if build_state["status"] in ("starting","running") or refresh_state["status"] == "running": raise RuntimeError("Un build sau un Mega Refresh rulează deja.")
                 project_id=str(data.get("project","")); project=next((p for p in PROJECTS if p["id"]==project_id),None)
                 if not project: raise ValueError("Selectează un proiect valid.")
                 timeout=min(MAX_BUILD_SECONDS,max(30,int(data.get("timeout",1800))))
