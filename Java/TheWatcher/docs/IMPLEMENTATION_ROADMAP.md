@@ -69,6 +69,8 @@ The approved feature set is delivered in independently testable vertical slices.
 - Selective Undo restores a block only when its live state still equals the mod-applied state. If the live state differs from both recorded states, the operation becomes a conflict and leaves the external change untouched.
 - GameMode ownership uses the existing durable journal. External GameMode changes are preserved as conflicts and are not automatically retried; OP4 resolution remains explicit.
 - The Recovery Review UI is not implemented yet. The service exposes the server-side listing and resolution primitives for the later Control Panel integration.
+- The recovery GameTest now uses a permitted unpowered Oak Trapdoor OPEN-state transition, then verifies restoration and preservation of a later external GOLD_BLOCK change. The previous STONE-to-DIRT fixture violated the production allowlist and was invalid; the production safety policy remains unchanged.
+- The latest supplied Build Hub run passed compilation, JUnit, Checkstyle, and `build`, but its GameTest failed because of that invalid fixture. The corrected GameTest has been committed; it still requires a fresh Build Hub run before this phase can be marked validated.
 
 
 ## Phase 5 — Administration and API
@@ -82,11 +84,11 @@ The approved feature set is delivered in independently testable vertical slices.
 - [ ] Performance/regression tests and profiling.
 - [ ] Documentation, CI artifact, release candidate, PR review.
 
-## Latest verified implementation snapshot
-- Branch: feature/the-watcher
-- Current source branch: feature/the-watcher.
-- Current source and test snapshot: 3adad85788b8b814905f9ce57d9237095145032c.
-- Phase 1 and 2 have an earlier successful CI baseline; that result does not validate Phase 3 or Phase 4.
-- The latest known successful Actions run is commit 33b8544. The Phase 3 source commit 13a01c8 and the Phase 4 work added afterward have not yet been validated by a successful build run.
+## Latest implementation and validation snapshot
+- Active development branch: `feature/the-watcher`; `main` and Monster Villager remain untouched by this work.
+- The supplied Build Hub run checked out `feature/the-watcher` at `63d438689ba0` and passed compilation, unit tests, Checkstyle, packaging, and `build`; its required recovery GameTest exposed an invalid test fixture (STONE-to-DIRT), not a reason to weaken the production allowlist.
+- The recovery GameTest fixture has since been corrected to exercise a supported unpowered Oak Trapdoor OPEN-state toggle, verify restoration, and verify that an external GOLD_BLOCK change is preserved as a conflict.
+- Deprecated `ResourceLocation` constructor usages reported by that run were replaced with the Forge 1.20.1 `ResourceLocation.tryBuild` factory.
+- A fresh full Build Hub run against the current branch tip is still required. Until it passes, Phase 3 and Phase 4 automated validation remain pending.
 - Do not treat source publication, a cancelled run, or an older successful run as a passing build.
-- This roadmap distinguishes automated validation from manual dedicated-server and multiplayer smoke testing.
+- Dedicated-server and multiplayer smoke testing remain separate from automated validation.
