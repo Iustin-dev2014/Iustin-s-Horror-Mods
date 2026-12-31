@@ -21,7 +21,7 @@ if _saved_sessions:
             sessions.update({
                 key: value for key, value in restored.items()
                 if isinstance(key, str) and isinstance(value, dict)
-                and isinstance(value.get("expires"), int) and value["expires"] >= now()
+                and isinstance(value.get("expires"), int) and value["expires"] >= int(time.time())
                 and isinstance(value.get("csrf"), str)
             })
     except (ValueError, TypeError) as exc:
