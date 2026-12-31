@@ -284,23 +284,42 @@ public final class RecoveryService {
             ServerPlayer target,
             boolean forceRestoreOriginal
     ) {
-        requireAdministrator(actor);
         Objects.requireNonNull(target, "target");
         MinecraftServer server = actor.serverLevel().getServer();
         if (target.serverLevel().getServer() != server) {
             throw new IllegalArgumentException("The target player must belong to the administrator's server.");
         }
+        return resolveGameModeConflict(actor, target.getUUID(), forceRestoreOriginal);
+    }
+
+    /**
+     * Resolves a conflict by UUID. Preserving an external change is allowed while the player is offline;
+     * restoring the original GameMode requires the player to be online.
+     */
+    public static boolean resolveGameModeConflict(
+            ServerPlayer actor,
+            UUID playerId,
+            boolean forceRestoreOriginal
+    ) {
+        requireAdministrator(actor);
+        Objects.requireNonNull(playerId, "playerId");
+        MinecraftServer server = actor.serverLevel().getServer();
         RecoveryJournalData journal = RecoveryJournalData.get(server);
-        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(target.getUUID()).orElse(null);
+        RecoveryJournalData.GameModeEntry entry = journal.getGameModeEntry(playerId).orElse(null);
         if (entry == null || !entry.conflict()) {
             return false;
         }
-        if (forceRestoreOriginal
-                && target.gameMode.getGameModeForPlayer() != entry.original()
-                && !target.setGameMode(entry.original())) {
-            return false;
+        if (forceRestoreOriginal) {
+            ServerPlayer target = server.getPlayerList().getPlayer(playerId);
+            if (target == null) {
+                return false;
+            }
+            if (target.gameMode.getGameModeForPlayer() != entry.original()
+                    && !target.setGameMode(entry.original())) {
+                return false;
+            }
         }
-        journal.removeGameModeEntry(target.getUUID());
+        journal.removeGameModeEntry(playerId);
         flush(server);
         return true;
     }
