@@ -6,6 +6,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -71,7 +73,7 @@ public final class RecoveryReviewCommands {
     }
 
     private static int showReview(CommandContext<CommandSourceStack> context, int page)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+            throws CommandSyntaxException {
         ServerPlayer actor = context.getSource().getPlayerOrException();
         MinecraftServer server = actor.serverLevel().getServer();
         List<ReviewLine> lines = collectLines(actor, server);
@@ -165,7 +167,7 @@ public final class RecoveryReviewCommands {
                             entry.conflict() ? ChatFormatting.RED : ChatFormatting.YELLOW
                     ))
                     .append(Component.literal(" " + playerLabel + " · "
-                            + entry.original().getName() + " → " + entry.applied().getName())
+                            + entry.original().getName().getString() + " → " + entry.applied().getName().getString())
                             .withStyle(ChatFormatting.GRAY));
             if (entry.conflict()) {
                 if (target != null) {
@@ -238,11 +240,12 @@ public final class RecoveryReviewCommands {
         return showReview(context, 0);
     }
 
-    private static UUID parseId(CommandContext<CommandSourceStack> context, String argument) {
+    private static UUID parseId(CommandContext<CommandSourceStack> context, String argument)
+            throws CommandSyntaxException {
         try {
             return UUID.fromString(StringArgumentType.getString(context, argument));
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Invalid recovery journal UUID.", exception);
+            throw new SimpleCommandExceptionType(Component.literal("Invalid recovery journal UUID.")).create();
         }
     }
 
