@@ -17,7 +17,7 @@ class RitualWorldDataTest {
         UUID watcher = UUID.randomUUID();
         RitualWorldData data = new RitualWorldData();
         RitualWorldData.RitualSession session = new RitualWorldData.RitualSession(
-                new ResourceLocation("minecraft", "overworld"),
+                ResourceLocation.tryBuild("minecraft", "overworld"),
                 new BlockPos(12, 64, -4),
                 channeler,
                 watcher,
