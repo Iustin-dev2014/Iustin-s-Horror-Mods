@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WatcherNetwork {
     private static final String PROTOCOL_VERSION = "1";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(TheWatcher.MOD_ID, "main"),
+            ResourceLocation.tryBuild(TheWatcher.MOD_ID, "main"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
