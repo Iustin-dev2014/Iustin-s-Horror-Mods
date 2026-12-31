@@ -8,6 +8,13 @@ ROOT=Path(__file__).resolve().parents[2]
 ARCHIVE=ROOT/".github/scripts/legacy-monster-villager-build.yml"
 OUT=ROOT/".github/build-hub/artifacts"
 def emit(s): print(s,flush=True)
+def gradle_as_root(gradle: str, *arguments: str, env=None) -> list[str]:
+    """Run Gradle with the same non-interactive root identity as Root Terminal."""
+    source = os.environ.copy() if env is None else env
+    names = ("PATH", "JAVA_HOME", "TERM", "CI", "NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "FORCE_COLOR")
+    root_env = [name + "=" + source[name] for name in names if name in source]
+    return ["sudo", "-n", "/usr/bin/env", *root_env, gradle, *arguments]
+
 def run(command,cwd,timeout,env=None):
     emit("$ "+" ".join(command))
     p=subprocess.Popen(command,cwd=cwd,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,start_new_session=False)
@@ -48,7 +55,7 @@ def build_monster(timeout):
     gradle=shutil.which("gradle")
     if not gradle: raise RuntimeError("Gradle 8.8 nu este instalat.")
     emit("Compilare directă din Java/MonsterVillager.")
-    run([gradle,"--no-daemon","clean","build","--stacktrace"],folder,timeout,env=env)
+    run(gradle_as_root(gradle,"--no-daemon","clean","build","--stacktrace",env=env),folder,timeout,env=env)
     jars=list((folder/"build/libs").glob("*.jar"))
     if not jars: raise RuntimeError("Gradle nu a produs niciun JAR.")
     OUT.mkdir(exist_ok=True)
@@ -67,7 +74,7 @@ def build_watcher(timeout):
     revision=subprocess.run(["git","rev-parse","--short=12","HEAD"],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()
     branch=subprocess.run(["git","branch","--show-current"],cwd=ROOT,text=True,capture_output=True,check=True).stdout.strip()
     emit(f"Checkout verificat: branch={branch or '(detached HEAD)'} commit={revision}")
-    run([gradle,"--no-daemon","clean","test","check","build","runGameTestServer","--stacktrace"],folder,timeout,env=env)
+    run(gradle_as_root(gradle,"--no-daemon","clean","test","check","build","runGameTestServer","--stacktrace",env=env),folder,timeout,env=env)
     jars=list((folder/"build/libs").glob("*.jar"))
     if not jars: raise RuntimeError("Build-ul The Watcher nu a produs JAR.")
     OUT.mkdir(exist_ok=True)
@@ -90,7 +97,7 @@ def build_generic(project_id,timeout):
     if java:
         env["JAVA_HOME"]=java
         env["PATH"]=str(Path(java)/"bin")+os.pathsep+env.get("PATH","")
-    run(command,folder,timeout,env=env)
+    run(gradle_as_root(command[0],*command[1:],env=env),folder,timeout,env=env)
     candidates=list((folder/"build/libs").glob("*.jar"))
     if not candidates: raise RuntimeError("Build-ul nu a produs un JAR.")
     OUT.mkdir(exist_ok=True); target=OUT/(folder.name+"-"+time.strftime("%Y%m%d-%H%M%S")+".jar")
