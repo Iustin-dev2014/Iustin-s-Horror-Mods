@@ -35,6 +35,13 @@ public final class WatcherConfig {
         public final ForgeConfigSpec.IntValue hallucinationMinimumFear;
         public final ForgeConfigSpec.IntValue hallucinationIntervalTicks;
         public final ForgeConfigSpec.IntValue hallucinationRadius;
+        public final ForgeConfigSpec.BooleanValue hallucinationVisualEffectsEnabled;
+        public final ForgeConfigSpec.BooleanValue hallucinationDistantFootstepsEnabled;
+        public final ForgeConfigSpec.BooleanValue hallucinationWhispersEnabled;
+        public final ForgeConfigSpec.BooleanValue hallucinationFalseSilhouetteEnabled;
+        public final ForgeConfigSpec.BooleanValue hallucinationPeripheralMovementEnabled;
+        public final ForgeConfigSpec.BooleanValue hallucinationCameraDistortionEnabled;
+        public final ForgeConfigSpec.BooleanValue hallucinationShadowGlitchEnabled;
         public final ForgeConfigSpec.BooleanValue audioEffectsEnabled;
         public final ForgeConfigSpec.BooleanValue cameraEffectsEnabled;
         public final ForgeConfigSpec.BooleanValue ritualsEnabled;
@@ -109,6 +116,20 @@ public final class WatcherConfig {
                     .defineInRange("intervalTicks", 600, 40, 120000);
             hallucinationRadius = builder.comment("Maximum Watcher distance at which hallucinations may be triggered.")
                     .defineInRange("radius", 48, 4, 128);
+            hallucinationVisualEffectsEnabled = builder.comment("Allow client-side visual hallucination effects independently from audio and camera effects.")
+                    .define("visualEffectsEnabled", true);
+            hallucinationDistantFootstepsEnabled = builder.comment("Allow the distant-footsteps hallucination event.")
+                    .define("distantFootstepsEnabled", true);
+            hallucinationWhispersEnabled = builder.comment("Allow the whisper hallucination event.")
+                    .define("whispersEnabled", true);
+            hallucinationFalseSilhouetteEnabled = builder.comment("Allow the false-silhouette hallucination event.")
+                    .define("falseSilhouetteEnabled", true);
+            hallucinationPeripheralMovementEnabled = builder.comment("Allow the peripheral-movement hallucination event.")
+                    .define("peripheralMovementEnabled", true);
+            hallucinationCameraDistortionEnabled = builder.comment("Allow the camera-distortion hallucination event.")
+                    .define("cameraDistortionEnabled", true);
+            hallucinationShadowGlitchEnabled = builder.comment("Allow the shadow-glitch hallucination event.")
+                    .define("shadowGlitchEnabled", true);
             audioEffectsEnabled = builder.comment("Allow client-side horror audio cues.")
                     .define("audioEnabled", true);
             cameraEffectsEnabled = builder.comment("Allow subtle client-side camera effects.")
