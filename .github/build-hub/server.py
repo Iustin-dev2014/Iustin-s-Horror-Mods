@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Authenticated, single-runner Minecraft Build Hub. No arbitrary command or path execution."""
 from __future__ import annotations
-import base64, hashlib, hmac, http.cookies, json, os, secrets, socket, struct, subprocess, threading, time, urllib.parse
+import base64, hashlib, hmac, http.cookies, json, os, secrets, socket, struct, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -204,8 +204,10 @@ def mega_refresh() -> dict:
             cwd=ROOT, text=True, capture_output=True, check=True, timeout=30
         ).stdout.split("\0")
         counts = {"added": 0, "modified": 0, "deleted": 0}
+        changed_paths = set()
         for index in range(0, len(diff) - 1, 2):
-            status = diff[index]
+            status, changed_path = diff[index], diff[index + 1]
+            changed_paths.add(changed_path)
             if status == "A": counts["added"] += 1
             elif status == "D": counts["deleted"] += 1
             elif status: counts["modified"] += 1
@@ -219,11 +221,12 @@ def mega_refresh() -> dict:
             ["git", "rev-parse", "--short=12", "HEAD"],
             cwd=ROOT, text=True, capture_output=True, check=True, timeout=10
         ).stdout.strip()
+        restart_services = ["build-hub"] if ".github/build-hub/server.py" in changed_paths else []
         result = {
             "status":"success", "started":refresh_state["started"], "finished":now(),
             "branch":branch, "commit":commit, "updated":updated,
             "added":counts["added"], "modified":counts["modified"],
-            "deleted":counts["deleted"], "error":None
+            "deleted":counts["deleted"], "restart_services":restart_services,"error":None
         }
         with state_lock:
             refresh_state.update(result)
@@ -236,6 +239,10 @@ def mega_refresh() -> dict:
         log("MEGA REFRESH FAILED: " + str(exc), "error")
         broadcast({"type":"state","state":public_state()})
         raise RuntimeError("Mega Refresh a eșuat: " + str(exc)) from exc
+
+def restart_build_hub():
+    os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version="NexusBuildHub/1.0"
@@ -369,6 +376,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 result=mega_refresh()
                 self.reply(200,{"ok":True,**result})
+                if "build-hub" in result["refresh"].get("restart_services",[]):
+                    self.wfile.flush()
+                    restart=threading.Timer(1.25,restart_build_hub)
+                    restart.daemon=True
+                    restart.start()
             except RuntimeError as exc:
                 self.reply(409,{"error":str(exc)})
             return
