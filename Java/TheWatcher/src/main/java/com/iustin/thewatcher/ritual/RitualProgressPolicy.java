@@ -12,4 +12,18 @@ public final class RitualProgressPolicy {
         int penalty = (int) Math.ceil(requiredTicks * (penaltyPercent / 100.0D));
         return Math.max(0, Math.min(requiredTicks, currentProgress) - penalty);
     }
+
+    public static boolean canInterrupt(
+            double watcherToChannelerDistanceSquared,
+            int interruptionRadius,
+            boolean hasLineOfSight
+    ) {
+        if (!Double.isFinite(watcherToChannelerDistanceSquared)
+                || watcherToChannelerDistanceSquared < 0.0D
+                || interruptionRadius < 1) {
+            throw new IllegalArgumentException("Invalid ritual interruption geometry.");
+        }
+        return hasLineOfSight
+                && watcherToChannelerDistanceSquared <= interruptionRadius * (double) interruptionRadius;
+    }
 }
