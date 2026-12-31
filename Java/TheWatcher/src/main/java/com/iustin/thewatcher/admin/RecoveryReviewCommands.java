@@ -167,7 +167,7 @@ public final class RecoveryReviewCommands {
                             entry.conflict() ? ChatFormatting.RED : ChatFormatting.YELLOW
                     ))
                     .append(Component.literal(" " + playerLabel + " · "
-                            + entry.original().getName().getString() + " → " + entry.applied().getName().getString())
+                            + entry.original().getName() + " → " + entry.applied().getName())
                             .withStyle(ChatFormatting.GRAY));
             if (entry.conflict()) {
                 if (target != null) {
