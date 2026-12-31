@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Authenticated, single-runner Minecraft Build Hub. No arbitrary command or path execution."""
 from __future__ import annotations
-import base64, hashlib, hmac, http.cookies, json, os, secrets, socket, struct, subprocess, sys, threading, time, urllib.parse
+import base64, errno, hashlib, hmac, http.cookies, json, os, pty, secrets, socket, struct, subprocess, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -405,13 +405,22 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(command,str) or not command.strip():
                 self.reply(400,{"error":"Introdu o comandă."}); return
             try:
-                proc=subprocess.Popen(
-                    ["sudo","-n","/bin/bash","-lc",command],
-                    cwd=ROOT,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,bufsize=0,start_new_session=True
-                )
+                master_fd,slave_fd=pty.openpty()
+                terminal_env=os.environ.copy()
+                terminal_env["TERM"]="xterm-256color"
+                terminal_env["CLICOLOR_FORCE"]="1"
+                try:
+                    proc=subprocess.Popen(
+                        ["sudo","-n","/bin/bash","-lc",command],
+                        cwd=ROOT,stdin=slave_fd,stdout=slave_fd,stderr=slave_fd,
+                        close_fds=True,env=terminal_env,start_new_session=True
+                    )
+                except OSError:
+                    os.close(master_fd); os.close(slave_fd)
+                    raise
+                os.close(slave_fd)
             except OSError as exc:
-                self.reply(503,{"error":"Nu pot porni shell-ul privilegiat: "+str(exc)}); return
+                self.reply(503,{"error":"Nu pot porni terminalul root: "+str(exc)}); return
             self.send_response(200)
             self.headers_out("text/plain; charset=utf-8")
             self.send_header("Transfer-Encoding","chunked")
@@ -419,24 +428,32 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.close_connection=True
             def write_chunk(payload):
-                if not payload: return
-                self.wfile.write(("%X\r\n"%len(payload)).encode("ascii")+payload+b"\r\n")
-                self.wfile.flush()
+                if payload:
+                    self.wfile.write(("%X\\r\\n"%len(payload)).encode("ascii")+payload+b"\\r\\n")
+                    self.wfile.flush()
             try:
-                write_chunk(b"[Nexus Build Hub] Starting command with sudo -n...\n")
+                write_chunk(b"[Nexus Build Hub] PTY session started with sudo -n.\\r\\n")
                 while True:
-                    chunk=os.read(proc.stdout.fileno(),65536)
+                    try:
+                        chunk=os.read(master_fd,65536)
+                    except OSError as exc:
+                        if exc.errno==errno.EIO: break
+                        raise
                     if not chunk: break
                     write_chunk(chunk)
                 code=proc.wait()
-                write_chunk(("\n[process exited with code %d]\n"%code).encode("utf-8"))
+                write_chunk(("\\r\\n[process exited with code %d]\\r\\n"%code).encode("utf-8"))
             except (BrokenPipeError,ConnectionResetError,OSError):
                 try: os.killpg(proc.pid,9)
                 except ProcessLookupError: pass
                 proc.wait()
             finally:
-                if proc.stdout: proc.stdout.close()
-            self.wfile.write(b"0\r\n\r\n")
+                os.close(master_fd)
+                if proc.poll() is None:
+                    try: os.killpg(proc.pid,9)
+                    except ProcessLookupError: pass
+                    proc.wait()
+            self.wfile.write(b"0\\r\\n\\r\\n")
             self.wfile.flush()
             return
         if path=="/api/build":
