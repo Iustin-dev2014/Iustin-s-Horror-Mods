@@ -413,9 +413,19 @@ class Handler(BaseHTTPRequestHandler):
                 terminal_env["CLICOLOR"]="0"
                 terminal_env["CLICOLOR_FORCE"]="0"
                 terminal_env["FORCE_COLOR"]="0"
+                # sudo -i/-l resets PATH via secure_path and silently selects the
+                # runner's system Gradle (9.x), bypassing setup-gradle's pinned 8.8.
+                # Preserve the action-provisioned toolchain explicitly and avoid a
+                # login shell that would overwrite it again.
+                java17=terminal_env.get("JAVA_HOME_17_X64")
+                if java17:
+                    terminal_env["JAVA_HOME"]=java17
+                    terminal_env["PATH"]=str(Path(java17)/"bin")+os.pathsep+terminal_env.get("PATH","")
+                root_env_names=("PATH","JAVA_HOME","TERM","CI","NO_COLOR","CLICOLOR","CLICOLOR_FORCE","FORCE_COLOR")
+                root_env=[name+"="+terminal_env[name] for name in root_env_names if name in terminal_env]
                 try:
                     proc=subprocess.Popen(
-                        ["sudo","-n","/bin/bash","-lc",command],
+                        ["sudo","-n","/usr/bin/env",*root_env,"/bin/bash","-c",command],
                         cwd=ROOT,stdin=slave_fd,stdout=slave_fd,stderr=slave_fd,
                         close_fds=True,env=terminal_env,start_new_session=True
                     )
