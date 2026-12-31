@@ -16,8 +16,11 @@ public final class WorldManipulationPolicy {
         Objects.requireNonNull(original, "original");
         Objects.requireNonNull(applied, "applied");
 
-        boolean supportedBlock = original.getBlock() instanceof TrapDoorBlock
-                || original.getBlock() instanceof FenceGateBlock;
+        SupportedBlockType blockType = original.getBlock() instanceof TrapDoorBlock
+                ? SupportedBlockType.TRAPDOOR
+                : original.getBlock() instanceof FenceGateBlock
+                ? SupportedBlockType.FENCE_GATE
+                : SupportedBlockType.OTHER;
         boolean hasRequiredProperties = original.hasProperty(BlockStateProperties.OPEN)
                 && original.hasProperty(BlockStateProperties.POWERED)
                 && applied.hasProperty(BlockStateProperties.OPEN)
@@ -26,7 +29,7 @@ public final class WorldManipulationPolicy {
         return isAllowedTransition(
                 original.hasBlockEntity() || applied.hasBlockEntity(),
                 original.getBlock() == applied.getBlock(),
-                supportedBlock,
+                blockType,
                 hasRequiredProperties,
                 original.hasProperty(BlockStateProperties.POWERED)
                         && original.getValue(BlockStateProperties.POWERED),
@@ -42,7 +45,7 @@ public final class WorldManipulationPolicy {
     static boolean isAllowedTransition(
             boolean hasBlockEntity,
             boolean sameBlock,
-            boolean supportedBlock,
+            SupportedBlockType blockType,
             boolean hasRequiredProperties,
             boolean originalPowered,
             boolean appliedPowered,
@@ -51,11 +54,17 @@ public final class WorldManipulationPolicy {
     ) {
         return !hasBlockEntity
                 && sameBlock
-                && supportedBlock
+                && blockType != SupportedBlockType.OTHER
                 && hasRequiredProperties
                 && !originalPowered
                 && !appliedPowered
                 && originalOpen != appliedOpen;
+    }
+
+    enum SupportedBlockType {
+        TRAPDOOR,
+        FENCE_GATE,
+        OTHER
     }
 
     public static boolean shouldAttempt(
