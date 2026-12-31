@@ -10,6 +10,17 @@ The Build Hub is a manually started, temporary build dashboard hosted on a GitHu
 4. Choose a session duration from 1 to 300 minutes.
 5. Open the temporary URL in the workflow summary and authenticate with the secret value.
 
+## Mega Refresh
+
+The authenticated dashboard includes a **Mega Refresh** tab. It fetches the latest commit from the branch already checked out by the workflow, compares it with the current workspace, and hard-resets tracked files to that branch tip without restarting the Build Hub workflow.
+
+- New, modified, and deleted tracked files are synchronized.
+- The response reports total changed files and separate added/modified/deleted counts, plus the branch and resulting commit.
+- The detected project catalog is rescanned immediately after synchronization.
+- Refresh is blocked while a build is starting or running; a build is likewise blocked while refresh is running.
+- The browser cannot supply a branch, command, or filesystem path. The endpoint uses only the validated current checkout branch and the existing Git remote credentials.
+- Static assets and build scripts are read from disk on subsequent requests/builds. A running Python process cannot replace its already-loaded server code in-place; changes to `.github/build-hub/server.py` are synchronized to disk but require a new dashboard process to become active.
+
 ## Runtime and security
 
 - The workflow is triggered only by workflow_dispatch; commits do not start it.
