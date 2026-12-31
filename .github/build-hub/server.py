@@ -271,6 +271,38 @@ class Handler(BaseHTTPRequestHandler):
             if path=="/api/state": self.reply(200,{"csrf":session["csrf"],"projects":PROJECTS,"state":public_state(),"uptime":now()-STARTED}); return
             if path=="/api/projects": self.reply(200,{"projects":PROJECTS}); return
             query=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            if path=="/api/artifacts":
+                root=(ROOT/".github/build-hub/artifacts").resolve()
+                items=[]
+                if root.is_dir():
+                    for item in sorted(root.iterdir(),key=lambda p:p.stat().st_mtime,reverse=True):
+                        try:
+                            resolved=item.resolve(strict=True)
+                            if item.is_file() and resolved.parent==root:
+                                stat=resolved.stat()
+                                items.append({"name":item.name,"size":stat.st_size,"modified":int(stat.st_mtime)})
+                        except OSError:
+                            continue
+                self.reply(200,{"artifacts":items}); return
+            if path=="/api/artifact":
+                name=query.get("name",[""])[0]
+                if not name or Path(name).name!=name or name in (".",".."):
+                    self.reply(400,{"error":"Nume de artifact invalid."}); return
+                root=(ROOT/".github/build-hub/artifacts").resolve()
+                target=root/name
+                try:
+                    resolved=target.resolve(strict=True)
+                    resolved.relative_to(root)
+                    if not resolved.is_file(): raise FileNotFoundError()
+                    safe_name=urllib.parse.quote(name,safe="")
+                    self.send_response(200); self.headers_out("application/octet-stream")
+                    self.send_header("Content-Disposition",f"attachment; filename*=UTF-8''{safe_name}")
+                    self.send_header("Content-Length",str(resolved.stat().st_size)); self.end_headers()
+                    with resolved.open("rb") as stream:
+                        while chunk:=stream.read(1024*1024): self.wfile.write(chunk)
+                except (OSError,ValueError):
+                    self.reply(404,{"error":"Artifact-ul nu există sau nu este accesibil."})
+                return
             if path=="/api/files":
                 project=next((p for p in PROJECTS if p["id"]==query.get("project",[""])[0]),None)
                 if not project: self.reply(400,{"error":"Proiect invalid."}); return
@@ -339,6 +371,32 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200,{"ok":True,**result})
             except RuntimeError as exc:
                 self.reply(409,{"error":str(exc)})
+            return
+        if path=="/api/terminal":
+            command=data.get("command")
+            if not isinstance(command,str) or not command.strip():
+                self.reply(400,{"error":"Introdu o comandă."}); return
+            if len(command)>16384:
+                self.reply(413,{"error":"Comanda depășește limita de 16 KiB."}); return
+            with state_lock:
+                if build_state["status"] in ("starting","running") or refresh_state["status"]=="running":
+                    self.reply(409,{"error":"Terminalul root este dezactivat cât timp rulează un build sau Mega Refresh."}); return
+            try:
+                check=subprocess.run(["sudo","-n","-v"],cwd=ROOT,text=True,capture_output=True,timeout=5)
+                if check.returncode!=0:
+                    self.reply(503,{"error":"Runner-ul nu oferă sudo non-interactiv."}); return
+                proc=subprocess.run(["sudo","-n","/bin/bash","-lc",command],cwd=ROOT,text=True,capture_output=True,timeout=120,env=os.environ.copy(),start_new_session=True)
+                output=(proc.stdout or "")+(("\\n" if proc.stdout and proc.stderr else "")+(proc.stderr or ""))
+                truncated=len(output)>1048576
+                output=output[:1048576]
+                identity=subprocess.run(["sudo","-n","id","-un"],cwd=ROOT,text=True,capture_output=True,timeout=5).stdout.strip()
+                self.reply(200,{"ok":True,"exit_code":proc.returncode,"output":output,"truncated":truncated,"identity":identity})
+            except subprocess.TimeoutExpired as exc:
+                raw=(exc.stdout or b"")+(exc.stderr or b"")
+                if isinstance(raw,bytes): raw=raw.decode("utf-8","replace")
+                self.reply(200,{"ok":False,"exit_code":124,"output":str(raw)[:1048576]+"\\n[command timed out after 120 seconds]","truncated":len(str(raw))>1048576,"identity":"root"})
+            except (OSError,subprocess.SubprocessError) as exc:
+                self.reply(503,{"error":"Root command failed: "+str(exc)})
             return
         if path=="/api/build":
             try:
