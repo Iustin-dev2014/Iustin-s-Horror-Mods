@@ -56,6 +56,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
+      - name: Verify pinned Gradle toolchain
+        run: |
+          set -euo pipefail
+          gradle --version
+          test "$(gradle --version | awk '/^Gradle / { print $2; exit }')" = "8.8"
       - name: Prepare isolated Python environment
         run: |
           set -euo pipefail
