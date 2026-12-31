@@ -202,7 +202,7 @@ def mega_refresh() -> dict:
         diff = subprocess.run(
             ["git", "diff", "--name-status", "--no-renames", "-z", "HEAD", remote_ref],
             cwd=ROOT, text=True, capture_output=True, check=True, timeout=30
-        ).stdout.split("\\0")
+        ).stdout.split("\0")
         counts = {"added": 0, "modified": 0, "deleted": 0}
         for index in range(0, len(diff) - 1, 2):
             status = diff[index]
