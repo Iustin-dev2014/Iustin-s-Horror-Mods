@@ -61,10 +61,10 @@ The approved feature set is delivered in independently testable vertical slices.
 - [x] Configurable GameMode triggers from high Fear, an actual hallucination event, or random chance; only the current Watcher target is affected.
 - [x] Restore owned GameMode changes on expiry, target change, logout/login recovery, Watcher removal, module disable, and server recovery.
 - [x] OP4 Recovery Review interface with paginated active/conflict listings, explicit preserve/restore actions, and server-side authorization.
-- [ ] Run Gradle unit tests, Checkstyle, build, and dedicated GameTests against the current branch head after Recovery Review was added.
+- [x] Run Gradle unit tests, Checkstyle, build, and dedicated GameTests against the current branch head after Recovery Review was added (GitHub Actions run 52951149831: success; 18/18 tasks executed; 1/1 required GameTests passed; artifact uploaded).
 - [ ] Complete dedicated-server and multiplayer smoke testing of Recovery Review actions.
 
-### Phase 4 implementation snapshot — implementation delivered, current-head validation pending
+### Phase 4 implementation snapshot — implementation and automated validation complete
 - World manipulation changes only existing, unpowered trapdoors and fence gates. It samples a bounded number of positions, never force-loads chunks, and uses the recovery journal before applying a change.
 - Selective Undo restores a block only when its live state still equals the mod-applied state. If the live state differs from both recorded states, the operation becomes a conflict and leaves the external state untouched.
 - GameMode ownership uses the durable journal. External GameMode changes are preserved as conflicts and are not automatically retried.
@@ -72,7 +72,7 @@ The approved feature set is delivered in independently testable vertical slices.
 - Block conflict restoration refuses unloaded chunks and malformed journal state. Preserve External clears the journal record without modifying the current external state.
 - The recovery GameTest uses a permitted unpowered Oak Trapdoor OPEN-state transition, verifies restoration, then verifies that an external GOLD_BLOCK change is preserved as a conflict. The production allowlist remains unchanged.
 - A dedicated `.github/workflows/the-watcher-ci.yml` workflow now pins Java 17 / Gradle 8.8 and runs unit tests, Checkstyle, packaging, and the dedicated Forge GameTest server; it uploads the JAR on success.
-- The current-head workflow result and real dedicated-server/multiplayer smoke test are still required before Phase 4 can be marked fully validated.
+- Current-head automated validation passed on commit `cba754310bb3199b5a4246e186de2476862e292a`; the branch head matches this tested commit. The remaining unchecked item is a real dedicated-server/multiplayer smoke test of the Recovery Review interface and actions.
   
 ## Phase 5 — Administration and API
 - [ ] Commands, OP4 Control Panel, admin item.
