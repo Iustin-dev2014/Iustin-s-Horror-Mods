@@ -4,21 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.SharedConstants;
-import net.minecraft.server.Bootstrap;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class WorldManipulationPolicyTest {
-    @BeforeAll
-    static void bootstrapMinecraftRegistries() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-    }
-
     @Test
     void requiresEnabledFeatureFearThresholdAndSuccessfulRoll() {
         assertTrue(WorldManipulationPolicy.shouldAttempt(true, 60, 55, 34, 35));
@@ -34,27 +22,22 @@ class WorldManipulationPolicyTest {
     }
 
     @Test
-    void onlyAllowsUnpoweredTrapdoorAndFenceGateOpenStateToggles() {
-        BlockState closedTrapdoor = Blocks.OAK_TRAPDOOR.defaultBlockState()
-                .setValue(BlockStateProperties.OPEN, false)
-                .setValue(BlockStateProperties.POWERED, false);
-        BlockState openTrapdoor = closedTrapdoor.setValue(BlockStateProperties.OPEN, true);
-        BlockState closedGate = Blocks.OAK_FENCE_GATE.defaultBlockState()
-                .setValue(BlockStateProperties.OPEN, false)
-                .setValue(BlockStateProperties.POWERED, false);
-        BlockState openGate = closedGate.setValue(BlockStateProperties.OPEN, true);
-        BlockState poweredTrapdoor = closedTrapdoor.setValue(BlockStateProperties.POWERED, true);
-        BlockState openDoor = Blocks.OAK_DOOR.defaultBlockState()
-                .setValue(BlockStateProperties.OPEN, true);
+    void allowsOnlyUnpoweredOpenStateTogglesOnSupportedBlocks() {
+        assertTrue(allowedTransition(false, true, true, false, false));
+        assertTrue(allowedTransition(false, true, true, true, false));
+    }
 
-        assertTrue(WorldManipulationPolicy.isAllowedTransition(closedTrapdoor, openTrapdoor));
-        assertTrue(WorldManipulationPolicy.isAllowedTransition(closedGate, openGate));
-        assertFalse(WorldManipulationPolicy.isAllowedTransition(closedTrapdoor, closedTrapdoor));
+    @Test
+    void rejectsUnsupportedOrUnsafeBlockTransitions() {
+        assertFalse(allowedTransition(true, true, true, false, false));
+        assertFalse(allowedTransition(false, false, true, false, false));
+        assertFalse(allowedTransition(false, true, false, false, false));
+        assertFalse(allowedTransition(false, true, true, false, true));
+        assertFalse(allowedTransition(false, true, true, true, true));
         assertFalse(WorldManipulationPolicy.isAllowedTransition(
-                poweredTrapdoor,
-                poweredTrapdoor.setValue(BlockStateProperties.OPEN, true)
-        ));
-        assertFalse(WorldManipulationPolicy.isAllowedTransition(closedTrapdoor, openDoor));
+                false, true, true, false, false, false, false, false));
+        assertFalse(WorldManipulationPolicy.isAllowedTransition(
+                false, true, true, true, false, false, false, false));
     }
 
     @Test
@@ -65,5 +48,24 @@ class WorldManipulationPolicyTest {
                 () -> WorldManipulationPolicy.shouldAttempt(true, 0, 0, 100, 100));
         assertThrows(IllegalArgumentException.class,
                 () -> WorldManipulationPolicy.shouldAttempt(true, 0, 0, 0, -1));
+    }
+
+    private static boolean allowedTransition(
+            boolean originalOpen,
+            boolean appliedOpen,
+            boolean supportedBlock,
+            boolean originalPowered,
+            boolean appliedPowered
+    ) {
+        return WorldManipulationPolicy.isAllowedTransition(
+                false,
+                true,
+                supportedBlock,
+                true,
+                originalPowered,
+                appliedPowered,
+                originalOpen,
+                appliedOpen
+        );
     }
 }
