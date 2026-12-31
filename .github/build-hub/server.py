@@ -418,23 +418,23 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection=True
             def write_chunk(payload):
                 if not payload: return
-                self.wfile.write(("%X\\r\\n"%len(payload)).encode("ascii")+payload+b"\\r\\n")
+                self.wfile.write(("%X\r\n"%len(payload)).encode("ascii")+payload+b"\r\n")
                 self.wfile.flush()
             try:
-                write_chunk(b"[Nexus Build Hub] Starting command with sudo -n...\\n")
+                write_chunk(b"[Nexus Build Hub] Starting command with sudo -n...\n")
                 while True:
                     chunk=os.read(proc.stdout.fileno(),65536)
                     if not chunk: break
                     write_chunk(chunk)
                 code=proc.wait()
-                write_chunk(("\\n[process exited with code %d]\\n"%code).encode("utf-8"))
+                write_chunk(("\n[process exited with code %d]\n"%code).encode("utf-8"))
             except (BrokenPipeError,ConnectionResetError,OSError):
                 try: os.killpg(proc.pid,9)
                 except ProcessLookupError: pass
                 proc.wait()
             finally:
                 if proc.stdout: proc.stdout.close()
-            self.wfile.write(b"0\\r\\n\\r\\n")
+            self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
             return
         if path=="/api/build":
