@@ -235,11 +235,13 @@ def mega_refresh() -> dict:
             cwd=ROOT, text=True, capture_output=True, check=True, timeout=10
         ).stdout.strip()
         restart_services = ["build-hub"] if ".github/build-hub/server.py" in changed_paths else []
+        reload_client = any(path.startswith(".github/build-hub/static/") for path in changed_paths)
         result = {
             "status":"success", "started":refresh_state["started"], "finished":now(),
             "branch":branch, "commit":commit, "updated":updated,
             "added":counts["added"], "modified":counts["modified"],
-            "deleted":counts["deleted"], "restart_services":restart_services,"error":None
+            "deleted":counts["deleted"], "restart_services":restart_services,
+            "reload_client":reload_client,"error":None
         }
         with state_lock:
             refresh_state.update(result)
