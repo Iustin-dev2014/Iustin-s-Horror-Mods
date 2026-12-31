@@ -338,16 +338,21 @@ public final class RecoveryService {
             return false;
         }
         if (forceRestoreOriginal) {
-            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimension()));
-            if (level == null || !level.hasChunkAt(entry.position())) {
-                return false;
-            }
-            BlockState original = NbtUtils.readBlockState(
-                    blockLookup(server.registryAccess()),
-                    entry.originalState()
-            );
-            if (!level.getBlockState(entry.position()).equals(original)
-                    && !level.setBlock(entry.position(), original, 3)) {
+            try {
+                ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimension()));
+                if (level == null || !level.hasChunkAt(entry.position())) {
+                    return false;
+                }
+                BlockState original = NbtUtils.readBlockState(
+                        blockLookup(level.registryAccess()),
+                        entry.originalState()
+                );
+                if (!level.getBlockState(entry.position()).equals(original)
+                        && !level.setBlock(entry.position(), original, 3)) {
+                    return false;
+                }
+            } catch (RuntimeException exception) {
+                LOGGER.error("Recovery Review refused an unsafe conflict resolution for block entry {}.", entryId, exception);
                 return false;
             }
         }
