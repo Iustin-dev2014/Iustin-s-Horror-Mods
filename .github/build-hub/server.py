@@ -32,6 +32,8 @@ clients_lock = threading.Lock()
 state_lock = threading.Lock()
 build_state = {"status": "idle", "project": None, "started": None, "finished": None, "progress": 0, "phase": "Ready", "log": [], "artifact": None, "error": None}
 build_thread: threading.Thread | None = None
+root_output = ""
+ROOT_OUTPUT_LIMIT = 2 * 1024 * 1024
 build_history: list[dict] = []
 refresh_state = {"status":"idle","started":None,"finished":None,"branch":None,"commit":None,"updated":0,"added":0,"modified":0,"deleted":0,"error":None}
 
@@ -73,9 +75,21 @@ def update(**values) -> None:
     with state_lock: build_state.update(values)
     broadcast({"type": "state", "state": public_state()})
 
+def append_root_output(value: str) -> None:
+    global root_output
+    if not value:
+        return
+    with state_lock:
+        root_output += value
+        encoded = root_output.encode("utf-8", errors="replace")
+        if len(encoded) > ROOT_OUTPUT_LIMIT:
+            encoded = encoded[-ROOT_OUTPUT_LIMIT:]
+            root_output = encoded.decode("utf-8", errors="ignore")
+    broadcast({"type": "root_output", "chunk": value})
+
 def public_state() -> dict:
     with state_lock:
-        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:]), "history": list(build_history), "refresh": dict(refresh_state)}
+        return {k: v for k, v in build_state.items() if k != "log"} | {"log": list(build_state["log"][-250:]), "root_output": root_output, "history": list(build_history), "refresh": dict(refresh_state)}
 
 def scan_projects() -> list[dict]:
     found = []
@@ -400,6 +414,18 @@ class Handler(BaseHTTPRequestHandler):
             except RuntimeError as exc:
                 self.reply(409,{"error":str(exc)})
             return
+        if path=="/api/console/clear":
+            target=data.get("target")
+            if target not in ("build","root"):
+                self.reply(400,{"error":"Consolă invalidă."}); return
+            if target=="build":
+                with state_lock: build_state["log"].clear()
+                broadcast({"type":"logs_cleared","target":"build"})
+            else:
+                global root_output
+                with state_lock: root_output=""
+                broadcast({"type":"logs_cleared","target":"root"})
+            self.reply(200,{"ok":True,"target":target}); return
         if path=="/api/terminal":
             command=data.get("command")
             if not isinstance(command,str) or not command.strip():
@@ -441,6 +467,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("X-Accel-Buffering","no")
             self.end_headers()
             self.close_connection=True
+            append_root_output("$ " + command.strip() + "\n[Nexus Build Hub] PTY session started with sudo -n.\n")
             def write_chunk(payload):
                 if payload:
                     self.wfile.write(("%X\r\n"%len(payload)).encode("ascii")+payload+b"\r\n")
@@ -454,9 +481,12 @@ class Handler(BaseHTTPRequestHandler):
                         if exc.errno==errno.EIO: break
                         raise
                     if not chunk: break
+                    append_root_output(chunk.decode("utf-8", errors="replace"))
                     write_chunk(chunk)
                 code=proc.wait()
-                write_chunk(("\r\n[process exited with code %d]\r\n"%code).encode("utf-8"))
+                ending=("\r\n[process exited with code %d]\r\n"%code)
+                append_root_output(ending)
+                write_chunk(ending.encode("utf-8"))
             except (BrokenPipeError,ConnectionResetError,OSError):
                 try: os.killpg(proc.pid,9)
                 except ProcessLookupError: pass
