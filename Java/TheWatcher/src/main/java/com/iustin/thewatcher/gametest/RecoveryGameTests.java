@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -22,21 +23,24 @@ public final class RecoveryGameTests {
     public static void validatesBlockRecoveryAndConflictPreservation(GameTestHelper helper) {
         BlockPos safeRelative = new BlockPos(1, 2, 1);
         BlockPos safePosition = helper.absolutePos(safeRelative);
-        helper.setBlock(safeRelative, Blocks.STONE);
+        helper.setBlock(safeRelative, Blocks.OAK_TRAPDOOR.defaultBlockState());
+        var openedTrapdoor = Blocks.OAK_TRAPDOOR.defaultBlockState()
+                .setValue(BlockStateProperties.OPEN, true);
         int applied = RecoveryService.applyBlockMutations(
                 helper.getLevel(),
-                List.of(new RecoveryService.BlockMutationRequest(safePosition, Blocks.DIRT.defaultBlockState()))
+                List.of(new RecoveryService.BlockMutationRequest(safePosition, openedTrapdoor))
         );
-        helper.assertTrue(applied == 1, "Expected exactly one block mutation to be applied.");
+        helper.assertTrue(applied == 1, "Expected exactly one safe trapdoor mutation to be applied.");
+        helper.assertBlockProperty(safeRelative, BlockStateProperties.OPEN, true);
         RecoveryService.recover(helper.getLevel().getServer());
-        helper.assertBlockPresent(Blocks.STONE, safeRelative);
+        helper.assertBlockProperty(safeRelative, BlockStateProperties.OPEN, false);
 
         BlockPos conflictRelative = new BlockPos(2, 2, 2);
         BlockPos conflictPosition = helper.absolutePos(conflictRelative);
-        helper.setBlock(conflictRelative, Blocks.STONE);
+        helper.setBlock(conflictRelative, Blocks.OAK_TRAPDOOR.defaultBlockState());
         RecoveryService.applyBlockMutations(
                 helper.getLevel(),
-                List.of(new RecoveryService.BlockMutationRequest(conflictPosition, Blocks.DIRT.defaultBlockState()))
+                List.of(new RecoveryService.BlockMutationRequest(conflictPosition, openedTrapdoor))
         );
         helper.setBlock(conflictRelative, Blocks.GOLD_BLOCK);
         RecoveryService.recover(helper.getLevel().getServer());
