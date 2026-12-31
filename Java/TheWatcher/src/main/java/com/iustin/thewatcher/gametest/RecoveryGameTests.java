@@ -23,6 +23,19 @@ public final class RecoveryGameTests {
     public static void validatesBlockRecoveryAndConflictPreservation(GameTestHelper helper) {
         BlockPos safeRelative = new BlockPos(1, 2, 1);
         BlockPos safePosition = helper.absolutePos(safeRelative);
+        BlockPos conflictRelative = new BlockPos(2, 2, 2);
+        BlockPos conflictPosition = helper.absolutePos(conflictRelative);
+
+        // GameTest runs may reuse the same SavedData world between invocations.
+        // Remove only this test's known positions so a previous intentional
+        // conflict does not poison the next run.
+        RecoveryJournalData journal = RecoveryJournalData.get(helper.getLevel().getServer());
+        journal.blockEntries().stream()
+                .filter(entry -> entry.dimension().equals(helper.getLevel().dimension().location()))
+                .filter(entry -> entry.position().equals(safePosition) || entry.position().equals(conflictPosition))
+                .map(RecoveryJournalData.BlockMutationEntry::id)
+                .toList()
+                .forEach(journal::removeBlockEntry);
         helper.setBlock(safeRelative, Blocks.OAK_TRAPDOOR.defaultBlockState());
         var openedTrapdoor = Blocks.OAK_TRAPDOOR.defaultBlockState()
                 .setValue(BlockStateProperties.OPEN, true);
@@ -35,8 +48,6 @@ public final class RecoveryGameTests {
         RecoveryService.recover(helper.getLevel().getServer());
         helper.assertBlockProperty(safeRelative, BlockStateProperties.OPEN, false);
 
-        BlockPos conflictRelative = new BlockPos(2, 2, 2);
-        BlockPos conflictPosition = helper.absolutePos(conflictRelative);
         helper.setBlock(conflictRelative, Blocks.OAK_TRAPDOOR.defaultBlockState());
         RecoveryService.applyBlockMutations(
                 helper.getLevel(),
