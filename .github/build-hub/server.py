@@ -33,7 +33,6 @@ state_lock = threading.Lock()
 build_state = {"status": "idle", "project": None, "started": None, "finished": None, "progress": 0, "phase": "Ready", "log": [], "artifact": None, "error": None}
 build_thread: threading.Thread | None = None
 root_output = ""
-ROOT_OUTPUT_LIMIT = 2 * 1024 * 1024
 build_history: list[dict] = []
 refresh_state = {"status":"idle","started":None,"finished":None,"branch":None,"commit":None,"updated":0,"added":0,"modified":0,"deleted":0,"error":None}
 
@@ -81,10 +80,6 @@ def append_root_output(value: str) -> None:
         return
     with state_lock:
         root_output += value
-        encoded = root_output.encode("utf-8", errors="replace")
-        if len(encoded) > ROOT_OUTPUT_LIMIT:
-            encoded = encoded[-ROOT_OUTPUT_LIMIT:]
-            root_output = encoded.decode("utf-8", errors="ignore")
     broadcast({"type": "root_output", "chunk": value})
 
 def public_state() -> dict:
