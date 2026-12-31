@@ -18,6 +18,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -108,7 +109,7 @@ public final class RecoveryReviewCommands {
             }
         }
 
-        Component navigation = Component.empty();
+        MutableComponent navigation = Component.empty();
         if (safePage > 0) {
             navigation.append(actionButton("« PREVIOUS", ROOT + " " + (safePage - 1), "Open previous page."));
         }
@@ -134,7 +135,7 @@ public final class RecoveryReviewCommands {
         for (RecoveryJournalData.BlockMutationEntry entry : RecoveryService.listBlockMutations(actor)) {
             String id = entry.id().toString();
             String state = entry.conflict() ? "CONFLICT" : entry.recoveryPending() ? "RECOVERY PENDING" : "ACTIVE";
-            Component line = Component.literal("[BLOCK] ").withStyle(ChatFormatting.GOLD)
+            MutableComponent line = Component.literal("[BLOCK] ").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(state).withStyle(
                             entry.conflict() ? ChatFormatting.RED : ChatFormatting.YELLOW
                     ))
@@ -162,7 +163,7 @@ public final class RecoveryReviewCommands {
             ServerPlayer target = server.getPlayerList().getPlayer(entry.playerId());
             String playerLabel = target == null ? shortId(id) + " (offline)" : target.getGameProfile().getName();
             String state = entry.conflict() ? "CONFLICT" : entry.recoveryPending() ? "RECOVERY PENDING" : "ACTIVE";
-            Component line = Component.literal("[GAMEMODE] ").withStyle(ChatFormatting.AQUA)
+            MutableComponent line = Component.literal("[GAMEMODE] ").withStyle(ChatFormatting.AQUA)
                     .append(Component.literal(state).withStyle(
                             entry.conflict() ? ChatFormatting.RED : ChatFormatting.YELLOW
                     ))
