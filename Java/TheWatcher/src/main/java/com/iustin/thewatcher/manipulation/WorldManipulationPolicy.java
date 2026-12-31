@@ -15,23 +15,47 @@ public final class WorldManipulationPolicy {
     public static boolean isAllowedTransition(BlockState original, BlockState applied) {
         Objects.requireNonNull(original, "original");
         Objects.requireNonNull(applied, "applied");
-        if (original.hasBlockEntity()
-                || applied.hasBlockEntity()
-                || original.getBlock() != applied.getBlock()
-                || !original.hasProperty(BlockStateProperties.OPEN)
-                || !original.hasProperty(BlockStateProperties.POWERED)
-                || !applied.hasProperty(BlockStateProperties.OPEN)
-                || !applied.hasProperty(BlockStateProperties.POWERED)
-                || original.getValue(BlockStateProperties.POWERED)
-                || applied.getValue(BlockStateProperties.POWERED)
-                || (!(original.getBlock() instanceof TrapDoorBlock)
-                && !(original.getBlock() instanceof FenceGateBlock))) {
-            return false;
-        }
-        return original.setValue(
-                BlockStateProperties.OPEN,
-                !original.getValue(BlockStateProperties.OPEN)
-        ).equals(applied);
+
+        boolean supportedBlock = original.getBlock() instanceof TrapDoorBlock
+                || original.getBlock() instanceof FenceGateBlock;
+        boolean hasRequiredProperties = original.hasProperty(BlockStateProperties.OPEN)
+                && original.hasProperty(BlockStateProperties.POWERED)
+                && applied.hasProperty(BlockStateProperties.OPEN)
+                && applied.hasProperty(BlockStateProperties.POWERED);
+
+        return isAllowedTransition(
+                original.hasBlockEntity() || applied.hasBlockEntity(),
+                original.getBlock() == applied.getBlock(),
+                supportedBlock,
+                hasRequiredProperties,
+                original.hasProperty(BlockStateProperties.POWERED)
+                        && original.getValue(BlockStateProperties.POWERED),
+                applied.hasProperty(BlockStateProperties.POWERED)
+                        && applied.getValue(BlockStateProperties.POWERED),
+                original.hasProperty(BlockStateProperties.OPEN)
+                        && original.getValue(BlockStateProperties.OPEN),
+                applied.hasProperty(BlockStateProperties.OPEN)
+                        && applied.getValue(BlockStateProperties.OPEN)
+        );
+    }
+
+    static boolean isAllowedTransition(
+            boolean hasBlockEntity,
+            boolean sameBlock,
+            boolean supportedBlock,
+            boolean hasRequiredProperties,
+            boolean originalPowered,
+            boolean appliedPowered,
+            boolean originalOpen,
+            boolean appliedOpen
+    ) {
+        return !hasBlockEntity
+                && sameBlock
+                && supportedBlock
+                && hasRequiredProperties
+                && !originalPowered
+                && !appliedPowered
+                && originalOpen != appliedOpen;
     }
 
     public static boolean shouldAttempt(
