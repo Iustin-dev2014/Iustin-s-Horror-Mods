@@ -69,4 +69,8 @@ New settings are in `the_watcher-server.toml`:
 
 Pure policy tests cover Fear/hallucination/random GameMode triggers, input bounds, world-manipulation chance boundaries, the strict block-state allowlist, idempotent recovery scheduling, and preservation of known recovery conflicts.
 
-The OP4 Recovery Review UI is not implemented in this phase slice yet. The server-side list and resolution APIs are ready for Control Panel integration. Dedicated-server GameTests, Checkstyle, full Gradle build, and multiplayer smoke testing must still run against the current branch head before Phase 4 can be marked complete.
+The OP4 Recovery Review UI is not implemented in this phase slice yet. The server-side list and resolution APIs are ready for Control Panel integration.
+
+The recovery GameTest exercises only a permitted unpowered Oak Trapdoor OPEN-state toggle. It verifies successful restoration to the original closed state, then applies the same permitted mutation at a second position and simulates an external replacement with GOLD_BLOCK. Recovery must mark that entry as a conflict and preserve GOLD_BLOCK. A previous fixture attempted STONE-to-DIRT and was correctly rejected by the production allowlist; the fixture has been corrected without weakening that allowlist.
+
+The last supplied Build Hub run passed compilation, JUnit, Checkstyle, and packaging, but the invalid GameTest fixture failed. The corrected fixture and ResourceLocation deprecation cleanup are committed. A fresh dedicated-server GameTest, Checkstyle, full Gradle build, and multiplayer smoke test must still run against the current branch head before Phase 4 can be marked complete.
