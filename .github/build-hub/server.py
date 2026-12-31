@@ -13,6 +13,19 @@ SESSION_SECONDS = max(60, int(os.environ.get("SESSION_MINUTES", "60")) * 60)
 MAX_BUILD_SECONDS = min(300 * 60, SESSION_SECONDS)
 COOKIE = "nexus_session"
 sessions: dict[str, dict] = {}
+_saved_sessions = os.environ.pop("NEXUS_BUILD_HUB_SESSIONS", "")
+if _saved_sessions:
+    try:
+        restored = json.loads(_saved_sessions)
+        if isinstance(restored, dict):
+            sessions.update({
+                key: value for key, value in restored.items()
+                if isinstance(key, str) and isinstance(value, dict)
+                and isinstance(value.get("expires"), int) and value["expires"] >= now()
+                and isinstance(value.get("csrf"), str)
+            })
+    except (ValueError, TypeError) as exc:
+        print(f"Session restore skipped: {exc}", flush=True)
 attempts: dict[str, list[float]] = {}
 clients: set[socket.socket] = set()
 clients_lock = threading.Lock()
@@ -241,6 +254,7 @@ def mega_refresh() -> dict:
         raise RuntimeError("Mega Refresh a eșuat: " + str(exc)) from exc
 
 def restart_build_hub():
+    os.environ["NEXUS_BUILD_HUB_SESSIONS"] = json.dumps(sessions, separators=(",", ":"))
     os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
 
 
