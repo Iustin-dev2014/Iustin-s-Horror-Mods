@@ -376,27 +376,40 @@ class Handler(BaseHTTPRequestHandler):
             command=data.get("command")
             if not isinstance(command,str) or not command.strip():
                 self.reply(400,{"error":"Introdu o comandă."}); return
-            if len(command)>16384:
-                self.reply(413,{"error":"Comanda depășește limita de 16 KiB."}); return
-            with state_lock:
-                if build_state["status"] in ("starting","running") or refresh_state["status"]=="running":
-                    self.reply(409,{"error":"Terminalul root este dezactivat cât timp rulează un build sau Mega Refresh."}); return
             try:
-                check=subprocess.run(["sudo","-n","-v"],cwd=ROOT,text=True,capture_output=True,timeout=5)
-                if check.returncode!=0:
-                    self.reply(503,{"error":"Runner-ul nu oferă sudo non-interactiv."}); return
-                proc=subprocess.run(["sudo","-n","/bin/bash","-lc",command],cwd=ROOT,text=True,capture_output=True,timeout=120,env=os.environ.copy(),start_new_session=True)
-                output=(proc.stdout or "")+(("\\n" if proc.stdout and proc.stderr else "")+(proc.stderr or ""))
-                truncated=len(output)>1048576
-                output=output[:1048576]
-                identity=subprocess.run(["sudo","-n","id","-un"],cwd=ROOT,text=True,capture_output=True,timeout=5).stdout.strip()
-                self.reply(200,{"ok":True,"exit_code":proc.returncode,"output":output,"truncated":truncated,"identity":identity})
-            except subprocess.TimeoutExpired as exc:
-                raw=(exc.stdout or b"")+(exc.stderr or b"")
-                if isinstance(raw,bytes): raw=raw.decode("utf-8","replace")
-                self.reply(200,{"ok":False,"exit_code":124,"output":str(raw)[:1048576]+"\\n[command timed out after 120 seconds]","truncated":len(str(raw))>1048576,"identity":"root"})
-            except (OSError,subprocess.SubprocessError) as exc:
-                self.reply(503,{"error":"Root command failed: "+str(exc)})
+                proc=subprocess.Popen(
+                    ["sudo","-n","/bin/bash","-lc",command],
+                    cwd=ROOT,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,bufsize=0,start_new_session=True
+                )
+            except OSError as exc:
+                self.reply(503,{"error":"Nu pot porni shell-ul privilegiat: "+str(exc)}); return
+            self.send_response(200)
+            self.headers_out("text/plain; charset=utf-8")
+            self.send_header("Transfer-Encoding","chunked")
+            self.send_header("X-Accel-Buffering","no")
+            self.end_headers()
+            self.close_connection=True
+            def write_chunk(payload):
+                if not payload: return
+                self.wfile.write(("%X\\r\\n"%len(payload)).encode("ascii")+payload+b"\\r\\n")
+                self.wfile.flush()
+            try:
+                write_chunk(b"[Nexus Build Hub] Starting command with sudo -n...\\n")
+                while True:
+                    chunk=os.read(proc.stdout.fileno(),65536)
+                    if not chunk: break
+                    write_chunk(chunk)
+                code=proc.wait()
+                write_chunk(("\\n[process exited with code %d]\\n"%code).encode("utf-8"))
+            except (BrokenPipeError,ConnectionResetError,OSError):
+                try: os.killpg(proc.pid,9)
+                except ProcessLookupError: pass
+                proc.wait()
+            finally:
+                if proc.stdout: proc.stdout.close()
+            self.wfile.write(b"0\\r\\n\\r\\n")
+            self.wfile.flush()
             return
         if path=="/api/build":
             try:
