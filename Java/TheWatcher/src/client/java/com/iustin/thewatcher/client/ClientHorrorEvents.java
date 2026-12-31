@@ -61,7 +61,8 @@ public final class ClientHorrorEvents {
             }
         }
 
-        if (ClientHorrorState.activeHallucination() != null) {
+        if (ClientHorrorState.activeHallucination() != null
+                && ClientHorrorState.visualEffectsEnabled()) {
             float intensity = ClientHorrorState.hallucinationIntensity();
             int alpha = Math.max(0, Math.min(110, (int) (intensity * 90.0F)));
             int color = alpha << 24;
