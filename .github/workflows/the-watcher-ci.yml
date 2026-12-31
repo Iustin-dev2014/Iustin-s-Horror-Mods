@@ -1,0 +1,62 @@
+name: The Watcher CI
+
+on:
+  push:
+    branches:
+      - feature/the-watcher
+    paths:
+      - "Java/TheWatcher/**"
+      - ".github/workflows/the-watcher-ci.yml"
+  pull_request:
+    paths:
+      - "Java/TheWatcher/**"
+      - ".github/workflows/the-watcher-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: the-watcher-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Forge 1.20.1 · Java 17 · Gradle 8.8
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Java/TheWatcher
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.8"
+
+      - name: Verify toolchain
+        run: |
+          java -version
+          gradle --version
+          test "$(gradle --version | awk '/^Gradle / { print $2; exit }')" = "8.8"
+
+      - name: Run unit tests, Checkstyle, build and dedicated GameTests
+        run: gradle --no-daemon --console=plain clean test check build runGameTestServer --stacktrace
+
+      - name: Upload The Watcher JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: the-watcher-forge-1.20.1
+          path: Java/TheWatcher/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
