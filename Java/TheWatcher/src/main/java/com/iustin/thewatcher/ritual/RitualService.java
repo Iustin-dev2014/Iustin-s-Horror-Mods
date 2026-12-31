@@ -31,8 +31,6 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = TheWatcher.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RitualService {
-    private static final double START_DISTANCE_SQUARED = 9.0D;
-
     private RitualService() {
         throw new IllegalStateException("Ritual service");
     }
@@ -66,7 +64,7 @@ public final class RitualService {
             player.displayClientMessage(Component.literal("Another Echo Banishment ritual is already in progress."), true);
             return;
         }
-        if (player.distanceToSqr(Vec3.atCenterOf(altar)) > START_DISTANCE_SQUARED
+        if (player.distanceToSqr(Vec3.atCenterOf(altar)) > square(RitualDefinition.ECHO_BANISHMENT.channelerLeashRadius())
                 || !isValidAltar(level, altar)) {
             player.displayClientMessage(Component.literal("The Echo Banishment altar is incomplete."), true);
             return;
@@ -112,7 +110,7 @@ public final class RitualService {
 
         if (!player.isAlive()
                 || !player.serverLevel().dimension().location().equals(session.dimension())
-                || player.distanceToSqr(Vec3.atCenterOf(session.altar())) > START_DISTANCE_SQUARED) {
+                || player.distanceToSqr(Vec3.atCenterOf(session.altar())) > square(RitualDefinition.ECHO_BANISHMENT.channelerLeashRadius())) {
             cancelFor(player, "The Echo Banishment ritual lost its channeler.");
             return;
         }
@@ -153,9 +151,11 @@ public final class RitualService {
         int progress = session.progress();
         int interruptionPenalty = WatcherConfig.SERVER.ritualInterruptionPenaltyPercent.get();
         int interruptionRadius = WatcherConfig.SERVER.ritualInterruptionRadius.get();
-        boolean canInterrupt = watcher.distanceToSqr(Vec3.atCenterOf(session.altar()))
-                <= interruptionRadius * (double) interruptionRadius
-                && watcher.hasLineOfSight(player);
+        boolean canInterrupt = RitualProgressPolicy.canInterrupt(
+                watcher.distanceToSqr(player),
+                interruptionRadius,
+                watcher.hasLineOfSight(player)
+        );
 
         if (canInterrupt && gameTime >= session.nextInterruptionGameTime()) {
             progress = RitualProgressPolicy.afterInterruption(progress, requiredTicks, interruptionPenalty);
@@ -213,6 +213,10 @@ public final class RitualService {
         Objects.requireNonNull(server, "server");
         Objects.requireNonNull(watcherId, "watcherId");
         return RitualWorldData.get(server).isBanished(watcherId, server.overworld().getGameTime());
+    }
+
+    private static double square(double value) {
+        return value * value;
     }
 
     private static boolean isValidAltar(ServerLevel level, BlockPos center) {
