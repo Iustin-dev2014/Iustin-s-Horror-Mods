@@ -64,7 +64,7 @@ class RecoveryJournalDataTest {
         CompoundTag appliedState = blockState("minecraft:dirt");
         original.addBlockEntry(
                 id,
-                new ResourceLocation("minecraft", "overworld"),
+                ResourceLocation.tryBuild("minecraft", "overworld"),
                 new BlockPos(4, 70, 8),
                 originalState,
                 appliedState
