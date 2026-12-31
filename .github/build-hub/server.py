@@ -407,8 +407,12 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 master_fd,slave_fd=pty.openpty()
                 terminal_env=os.environ.copy()
-                terminal_env["TERM"]="xterm-256color"
-                terminal_env["CLICOLOR_FORCE"]="1"
+                terminal_env["TERM"]="dumb"
+                terminal_env["CI"]="true"
+                terminal_env["NO_COLOR"]="1"
+                terminal_env["CLICOLOR"]="0"
+                terminal_env["CLICOLOR_FORCE"]="0"
+                terminal_env["FORCE_COLOR"]="0"
                 try:
                     proc=subprocess.Popen(
                         ["sudo","-n","/bin/bash","-lc",command],
